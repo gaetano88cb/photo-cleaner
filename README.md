@@ -4,13 +4,16 @@ An iPhone app for cleaning up your photo library one swipe at a time. Swipe righ
 
 Built with **React Native**, **Expo** and **TypeScript**.
 
-> Status: early development. The project is set up; the swipe screen is next.
+> Status: early development. The swipe screen works; browsing by month and the review screen are next.
 
-## Planned features
+## Features
 
-- Swipe through your library: right to keep, left to delete
-- Undo the last swipe
-- Skip photos you've already sorted
+- Swipe through your library: right to keep, left to delete (or use the buttons)
+- Undo, up to the last 100 choices
+- Your choices are saved on the phone, so photos you've already sorted are skipped next time
+
+## Planned
+
 - Browse by month, and filter photos, videos and screenshots
 - Review screen to unmark anything before deleting all marked photos at once (deleted photos go to the iOS "Recently Deleted" album)
 
@@ -18,8 +21,10 @@ Built with **React Native**, **Expo** and **TypeScript**.
 
 - [Expo](https://expo.dev) SDK 58 with [Expo Router](https://docs.expo.dev/router/introduction/)
 - React Native 0.88, React 19, TypeScript (strict)
+- `expo-media-library` (new `Query`/`Asset` API), Reanimated 4 and Gesture Handler 3 for the swipe
 - ESLint (`eslint-config-expo`) and Prettier
-- GitHub Actions CI: type check, lint and format check on every push
+- Jest (`jest-expo`) unit tests
+- GitHub Actions CI: type check, lint, format check and tests on every push
 
 ## Getting started
 
@@ -40,13 +45,14 @@ npx expo run:ios --device
 
 ## Scripts
 
-| Command             | What it does                      |
-| ------------------- | --------------------------------- |
-| `npm start`         | Start the Expo dev server         |
-| `npm run typecheck` | Type check with `tsc`             |
-| `npm run lint`      | Lint with ESLint                  |
-| `npm run format`    | Format all files with Prettier    |
-| `npm run check`     | Type check, lint and format check |
+| Command             | What it does                             |
+| ------------------- | ---------------------------------------- |
+| `npm start`         | Start the Expo dev server                |
+| `npm run typecheck` | Type check with `tsc`                    |
+| `npm run lint`      | Lint with ESLint                         |
+| `npm run format`    | Format all files with Prettier           |
+| `npm test`          | Run unit tests                           |
+| `npm run check`     | Type check, lint, format check and tests |
 
 ## License
 
