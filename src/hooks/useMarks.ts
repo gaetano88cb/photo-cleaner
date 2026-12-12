@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 
 import { initialMarksState, marksReducer, type Decision } from '@/lib/marks';
 import { loadMarks, saveMarks } from '@/lib/storage';
@@ -39,13 +39,10 @@ export function useMarks() {
   }, []);
   const skip = useCallback((id: string) => dispatch({ type: 'skip', id }), []);
   const undo = useCallback(() => dispatch({ type: 'undo' }), []);
+  const forget = useCallback((ids: readonly string[]) => dispatch({ type: 'forget', ids }), []);
 
-  return {
-    loaded,
-    state,
-    canUndo: state.history.length > 0,
-    decide,
-    skip,
-    undo,
-  };
+  return useMemo(
+    () => ({ loaded, state, canUndo: state.history.length > 0, decide, skip, undo, forget }),
+    [loaded, state, decide, skip, undo, forget],
+  );
 }

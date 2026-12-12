@@ -3,6 +3,7 @@ import { describe, expect, it } from '@jest/globals';
 import {
   countMarks,
   HISTORY_LIMIT,
+  idsMarkedForDeletion,
   initialMarksState,
   marksReducer,
   parseMarksState,
@@ -65,6 +66,25 @@ describe('marksReducer', () => {
     const state = undo(skip(decide(initialMarksState, 'a', 'keep'), 'b'));
     expect(state.skipped).toEqual([]);
     expect(state.marks).toEqual({ a: 'keep' });
+  });
+});
+
+describe('forget', () => {
+  it('removes deleted items from marks, skips and history', () => {
+    let state = decide(decide(initialMarksState, 'a', 'delete'), 'b', 'keep');
+    state = skip(state, 'c');
+    state = marksReducer(state, { type: 'forget', ids: ['a', 'c'] });
+    expect(state).toEqual({ marks: { b: 'keep' }, skipped: [], history: ['b'] });
+  });
+});
+
+describe('idsMarkedForDeletion', () => {
+  it('returns marked items still in the library, in library order', () => {
+    let state = decide(initialMarksState, 'c', 'delete');
+    state = decide(state, 'a', 'delete');
+    state = decide(state, 'b', 'keep');
+    state = decide(state, 'gone', 'delete');
+    expect(idsMarkedForDeletion(['a', 'b', 'c'], state)).toEqual(['a', 'c']);
   });
 });
 

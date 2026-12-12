@@ -1,17 +1,59 @@
-import { Asset, AssetField, MediaType, Query, type AssetMetadata } from 'expo-media-library';
+import {
+  Asset,
+  AssetField,
+  MediaSubtype,
+  MediaType,
+  Query,
+  type AssetMetadata,
+} from 'expo-media-library';
 
-export type LibraryItem = Pick<AssetMetadata, 'id' | 'width' | 'height' | 'creationTime'>;
+export type MediaKind = 'photo' | 'video' | 'screenshot';
 
-/** Loads metadata for every photo in the library, newest first. */
-export async function loadPhotos(): Promise<LibraryItem[]> {
-  const items = await new Query()
-    .eq(AssetField.MEDIA_TYPE, MediaType.IMAGE)
-    .orderBy({ key: AssetField.CREATION_TIME, ascending: false })
-    .exeForMetadata();
-  return items.map(({ id, width, height, creationTime }) => ({ id, width, height, creationTime }));
+export type LibraryItem = {
+  id: string;
+  kind: MediaKind;
+  /** Milliseconds since epoch, or null when the library doesn't know. */
+  creationTime: number | null;
+  /** Seconds, for videos. */
+  duration: number | null;
+};
+
+export function toLibraryItem(meta: AssetMetadata): LibraryItem {
+  const kind: MediaKind =
+    meta.mediaType === MediaType.VIDEO
+      ? 'video'
+      : meta.mediaSubtypes?.includes(MediaSubtype.SCREENSHOT)
+        ? 'screenshot'
+        : 'photo';
+  return { id: meta.id, kind, creationTime: meta.creationTime, duration: meta.duration };
 }
 
-/** Resolves a displayable URI for a photo. May download it from iCloud first. */
-export function getPhotoUri(id: string): Promise<string> {
+/** Loads metadata for every photo and video in the library, newest first. */
+export async function loadLibrary(): Promise<LibraryItem[]> {
+  const items = await new Query()
+    .within(AssetField.MEDIA_TYPE, [MediaType.IMAGE, MediaType.VIDEO])
+    .orderBy({ key: AssetField.CREATION_TIME, ascending: false })
+    .exeForMetadata();
+  return items.map(toLibraryItem);
+}
+
+/**
+ * An image source for any photo or video in the library. On iOS, `expo-image` loads `ph://` ids
+ * straight from Photos at the size it is displayed, and shows a poster frame for videos.
+ */
+export function thumbnailSource(id: string) {
+  return { uri: `ph://${id}` };
+}
+
+/** Resolves a playable file URI for a video. May download it from iCloud first. */
+export function getMediaUri(id: string): Promise<string> {
   return new Asset(id).getUri();
+}
+
+/**
+ * Deletes assets from the library. iOS shows its own confirmation, and the items go to
+ * Recently Deleted. Rejects if the user cancels.
+ */
+export function deleteAssets(ids: readonly string[]): Promise<void> {
+  return Asset.delete(ids.map((id) => new Asset(id)));
 }

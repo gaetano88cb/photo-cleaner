@@ -1,7 +1,7 @@
 import { usePermissions } from 'expo-media-library';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 
-import { loadPhotos, type LibraryItem } from '@/lib/library';
+import { loadLibrary, type LibraryItem } from '@/lib/library';
 
 type LibraryState =
   | { status: 'loading' }
@@ -15,9 +15,11 @@ function toErrorState(error: unknown): LibraryState {
   };
 }
 
-/** Asks for photo library access and loads the list of photos. */
-export function usePhotoLibrary() {
-  const [permission, requestPermission] = usePermissions({ granularPermissions: ['photo'] });
+/** Asks for photo library access and loads the list of photos and videos. */
+export function useLibrary() {
+  const [permission, requestPermission] = usePermissions({
+    granularPermissions: ['photo', 'video'],
+  });
   const [library, setLibrary] = useState<LibraryState>({ status: 'loading' });
   const [attempt, setAttempt] = useState(0);
   const granted = permission?.granted ?? false;
@@ -25,7 +27,7 @@ export function usePhotoLibrary() {
   useEffect(() => {
     if (!granted) return;
     let cancelled = false;
-    loadPhotos()
+    loadLibrary()
       .then((items) => {
         if (!cancelled) setLibrary({ status: 'ready', items });
       })
@@ -42,11 +44,14 @@ export function usePhotoLibrary() {
     setAttempt((n) => n + 1);
   }, []);
 
-  return {
-    permission,
-    requestPermission,
-    limited: permission?.accessPrivileges === 'limited',
-    library,
-    reload,
-  };
+  return useMemo(
+    () => ({
+      permission,
+      requestPermission,
+      limited: permission?.accessPrivileges === 'limited',
+      library,
+      reload,
+    }),
+    [permission, requestPermission, library, reload],
+  );
 }

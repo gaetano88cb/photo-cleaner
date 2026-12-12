@@ -16,7 +16,9 @@ import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets';
 import { ACTION_COLORS } from '@/lib/actionColors';
 import type { SwipeAction } from '@/lib/marks';
 
-import { PhotoView } from './PhotoView';
+import type { LibraryItem } from '@/lib/library';
+
+import { MediaView } from './MediaView';
 
 export type SwipeCardHandle = {
   /** Shows the chosen action on the card, animates it away, then reports it. */
@@ -30,7 +32,7 @@ export type SwipeCardHandle = {
 export type ActionProgress = Record<SwipeAction, SharedValue<number>>;
 
 type Props = {
-  id: string;
+  item: LibraryItem;
   progress: ActionProgress;
   onAction: (id: string, action: SwipeAction) => void;
   ref?: Ref<SwipeCardHandle>;
@@ -43,7 +45,8 @@ const FLY_OUT_MS = 200;
 const MAX_BORDER = 8;
 const MAX_VEIL_OPACITY = 0.35;
 
-export function SwipeCard({ id, progress, onAction, ref }: Props) {
+export function SwipeCard({ item, progress, onAction, ref }: Props) {
+  const { id } = item;
   const { width, height } = useWindowDimensions();
   const thresholdX = width * 0.3;
   const thresholdY = height * 0.15;
@@ -161,7 +164,7 @@ export function SwipeCard({ id, progress, onAction, ref }: Props) {
   return (
     <GestureDetector gesture={pan}>
       <Animated.View style={[styles.card, cardStyle]}>
-        <PhotoView id={id} />
+        <MediaView item={item} playVideo />
         <Veil action="keep" progress={progress.keep} />
         <Veil action="delete" progress={progress.delete} />
         <Veil action="skip" progress={progress.skip} />
@@ -228,11 +231,11 @@ function Label({
   );
 }
 
-/** The next photo, shown still behind the active card. */
-export function NextCard({ id }: { id: string }) {
+/** The next item, shown still behind the active card. */
+export function NextCard({ item }: { item: LibraryItem }) {
   return (
     <View style={[styles.card, styles.nextCard]}>
-      <PhotoView id={id} />
+      <MediaView item={item} />
     </View>
   );
 }

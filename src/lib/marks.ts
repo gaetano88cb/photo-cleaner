@@ -16,7 +16,8 @@ export type MarksAction =
   | { type: 'hydrate'; state: MarksState }
   | { type: 'decide'; id: string; decision: Decision }
   | { type: 'skip'; id: string }
-  | { type: 'undo' };
+  | { type: 'undo' }
+  | { type: 'forget'; ids: readonly string[] };
 
 /** How many past actions can be undone. */
 export const HISTORY_LIMIT = 100;
@@ -43,6 +44,19 @@ export function marksReducer(state: MarksState, action: MarksAction): MarksState
         skipped: [...state.skipped.filter((id) => id !== action.id), action.id],
         history: pushHistory(state.history, action.id),
       };
+    case 'forget': {
+      // Items that no longer exist in the library, e.g. after they were deleted.
+      const gone = new Set(action.ids);
+      const marks: Record<string, Decision> = {};
+      for (const [id, decision] of Object.entries(state.marks)) {
+        if (!gone.has(id)) marks[id] = decision;
+      }
+      return {
+        marks,
+        skipped: state.skipped.filter((id) => !gone.has(id)),
+        history: state.history.filter((id) => !gone.has(id)),
+      };
+    }
     case 'undo': {
       const last = state.history[state.history.length - 1];
       if (last === undefined) return state;
@@ -66,6 +80,11 @@ export function queueIds(ids: readonly string[], state: MarksState): string[] {
   const fresh = ids.filter((id) => state.marks[id] === undefined && !skipped.has(id));
   const later = state.skipped.filter((id) => present.has(id) && state.marks[id] === undefined);
   return [...fresh, ...later];
+}
+
+/** Ids marked for deletion that are still in the library, in library order. */
+export function idsMarkedForDeletion(ids: readonly string[], state: MarksState): string[] {
+  return ids.filter((id) => state.marks[id] === 'delete');
 }
 
 export type MarkCounts = { keep: number; delete: number; sorted: number; skipped: number };
