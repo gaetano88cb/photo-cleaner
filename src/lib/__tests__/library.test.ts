@@ -1,7 +1,7 @@
 import { describe, expect, it } from '@jest/globals';
 import { MediaSubtype, MediaType, type AssetMetadata } from 'expo-media-library';
 
-import { toLibraryItem } from '../library';
+import { thumbnailSource, toLibraryItem } from '../library';
 
 const meta = (overrides: Partial<AssetMetadata>): AssetMetadata => ({
   id: 'id',
@@ -34,5 +34,15 @@ describe('toLibraryItem', () => {
       creationTime: 1_700_000_000_000,
       duration: 12.5,
     });
+  });
+});
+
+describe('thumbnailSource', () => {
+  it('uses expo-media-library ids as they are', () => {
+    expect(thumbnailSource('ph://ABC-123/L0/001')).toEqual({ uri: 'ph://ABC-123/L0/001' });
+  });
+
+  it('adds the ph scheme to a bare local identifier', () => {
+    expect(thumbnailSource('ABC-123/L0/001')).toEqual({ uri: 'ph://ABC-123/L0/001' });
   });
 });

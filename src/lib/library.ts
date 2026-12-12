@@ -38,11 +38,12 @@ export async function loadLibrary(): Promise<LibraryItem[]> {
 }
 
 /**
- * An image source for any photo or video in the library. On iOS, `expo-image` loads `ph://` ids
- * straight from Photos at the size it is displayed, and shows a poster frame for videos.
+ * An image source for any photo or video in the library. Asset ids from `expo-media-library`
+ * are already `ph://` URLs, which `expo-image` loads straight from Photos at the size they are
+ * displayed, with a poster frame for videos.
  */
 export function thumbnailSource(id: string) {
-  return { uri: `ph://${id}` };
+  return { uri: id.startsWith('ph://') ? id : `ph://${id}` };
 }
 
 /** Resolves a playable file URI for a video. May download it from iCloud first. */
