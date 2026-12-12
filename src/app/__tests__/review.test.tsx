@@ -1,0 +1,112 @@
+import { beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { createContext, useState } from 'react';
+
+import type { DeleteResult, LibraryItem } from '@/lib/library';
+import { initialMarksState, marksReducer, type Decision, type MarksState } from '@/lib/marks';
+
+const mockDeleteAssets = jest.fn<(ids: readonly string[]) => Promise<DeleteResult>>();
+const mockBack = jest.fn();
+const mockAfterDelete = jest.fn();
+const mockLibraryContext = createContext<object>({});
+
+jest.mock('@/lib/library', () => ({
+  deleteAssets: (ids: readonly string[]) => mockDeleteAssets(ids),
+  thumbnailSource: (id: string) => ({ uri: id }),
+}));
+jest.mock('expo-router', () => ({ router: { back: () => mockBack() } }));
+jest.mock('@/state/LibraryContext', () => ({
+  useLibraryContext: () =>
+    jest.requireActual<typeof import('react')>('react').use(mockLibraryContext),
+}));
+
+// Imported after the mocks above.
+// eslint-disable-next-line import/first
+import ReviewScreen from '../review';
+
+const items: LibraryItem[] = ['a', 'b', 'c'].map((id) => ({
+  id,
+  kind: 'photo',
+  creationTime: null,
+  duration: null,
+}));
+
+/** Renders the screen with real marks state, so taps update what the screen shows. */
+function Harness({ initial }: { initial: MarksState }) {
+  const [state, setState] = useState(initial);
+  const value = {
+    items,
+    library: { status: 'ready', items },
+    state,
+    decide: (id: string, decision: Decision) =>
+      setState((s) => marksReducer(s, { type: 'decide', id, decision })),
+    afterDelete: mockAfterDelete,
+  };
+  return (
+    <mockLibraryContext.Provider value={value}>
+      <ReviewScreen />
+    </mockLibraryContext.Provider>
+  );
+}
+
+const marked = (...ids: string[]) =>
+  ids.reduce(
+    (s, id) => marksReducer(s, { type: 'decide', id, decision: 'delete' }),
+    initialMarksState,
+  );
+
+describe('ReviewScreen', () => {
+  beforeEach(() => {
+    mockDeleteAssets.mockReset();
+    mockBack.mockReset();
+    mockAfterDelete.mockReset();
+  });
+
+  it('shows an empty state when nothing is marked', async () => {
+    await render(<Harness initial={initialMarksState} />);
+    expect(screen.getByText('Nothing to delete')).toBeOnTheScreen();
+  });
+
+  it('lets the user keep an item before deleting the rest', async () => {
+    mockDeleteAssets.mockResolvedValue({ deleted: ['a'], remaining: [] });
+    await render(<Harness initial={marked('a', 'b')} />);
+    expect(screen.getByText('Delete 2 items')).toBeOnTheScreen();
+
+    const tiles = screen.getAllByRole('button', { name: 'Marked for deletion. Tap to keep' });
+    await fireEvent.press(tiles[1]);
+    expect(screen.getByText('Delete 1 item')).toBeOnTheScreen();
+
+    await fireEvent.press(screen.getByText('Delete 1 item'));
+    await waitFor(() => expect(mockBack).toHaveBeenCalled());
+    expect(mockDeleteAssets).toHaveBeenCalledWith(['a']);
+    expect(mockAfterDelete).toHaveBeenCalledWith(['a']);
+  });
+
+  it('keeps items marked and explains when Photos does not delete them', async () => {
+    mockDeleteAssets.mockResolvedValue({ deleted: ['a'], remaining: ['b'] });
+    await render(<Harness initial={marked('a', 'b')} />);
+
+    await fireEvent.press(screen.getByText('Delete 2 items'));
+
+    expect(
+      await screen.findByText(
+        '1 of 2 items were not deleted by Photos. They are still marked, so you can try again.',
+      ),
+    ).toBeOnTheScreen();
+    expect(mockAfterDelete).toHaveBeenCalledWith(['a']);
+    expect(mockBack).not.toHaveBeenCalled();
+  });
+
+  it('shows no error when the user cancels the iOS confirmation', async () => {
+    mockDeleteAssets.mockRejectedValue(
+      new Error('The operation was cancelled (PHPhotosErrorDomain 3072)'),
+    );
+    await render(<Harness initial={marked('a')} />);
+
+    await fireEvent.press(screen.getByText('Delete 1 item'));
+
+    await waitFor(() => expect(screen.getByText('Delete 1 item')).toBeOnTheScreen());
+    expect(screen.queryByText(/cancelled/)).toBeNull();
+    expect(mockAfterDelete).not.toHaveBeenCalled();
+  });
+});

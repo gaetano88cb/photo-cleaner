@@ -1,43 +1,70 @@
 # Photo Cleaner
 
-An iPhone app for cleaning up your photo library one swipe at a time. Swipe right to keep a photo, swipe left to mark it for deletion, then review everything you marked and delete it in one go.
+An iPhone app for cleaning up your photo library one swipe at a time. Swipe right to keep, left to mark for deletion, up to skip. When you're done, review everything you marked and delete it in one go.
 
 Built with **React Native**, **Expo** and **TypeScript**.
 
-> Status: sorting, filters and review with batch delete work. Polish (more tests, demo GIF) is next.
+<!--
+  Screenshots and demo: add files to docs/ and uncomment.
+  <p align="center">
+    <img src="docs/demo.gif" width="280" alt="Swiping through photos" />
+    <img src="docs/review.png" width="280" alt="Review screen" />
+  </p>
+-->
 
 ## Features
 
-- Swipe through your library: right to keep, left to delete, up to skip (or use the buttons)
-- A colored frame and stamp on the photo, and the matching button lighting up, show which choice you're about to make
-- Skipped photos stay unmarked and come back after the rest
-- Undo, up to the last 100 choices (skips included)
-- Your choices are saved on the phone, so photos you've already sorted are skipped next time
-- Photos, videos (playing muted on the card) and screenshots
-- Filter by type and by month, with how many items are left to sort in each month
-- Review screen: tap to keep anything you changed your mind about, then delete everything marked in one go. iOS asks to confirm, and deleted items stay in "Recently Deleted" for 30 days
+- **Swipe to sort:** right to keep, left to delete, up to skip, or use the buttons
+- **Clear feedback:** while you drag, the photo gets a tinted veil, a colored frame and a KEEP / DELETE / SKIP stamp, and the matching button lights up. Tapping a button plays the same animation
+- **Undo** for the last 100 choices, skips included
+- **Resume anytime:** choices are saved on the phone, so sorted items are skipped next time and skipped ones come back after the rest
+- **Photos, videos and screenshots:** videos play muted on the card
+- **Filters:** by type and by month, with how many items are left to sort in each month
+- **Safe deletion:** nothing is deleted while swiping. The review screen shows everything marked, lets you keep anything you changed your mind about, then deletes the rest at once. iOS asks to confirm, and items stay in Recently Deleted for 30 days
+- **Private:** everything happens on the device. No accounts, no network calls
 
 ## Tech stack
 
-- [Expo](https://expo.dev) SDK 58 with [Expo Router](https://docs.expo.dev/router/introduction/)
-- React Native 0.88, React 19, TypeScript (strict)
-- `expo-media-library` (new `Query`/`Asset` API), `expo-image` (`ph://` thumbnails), `expo-video`, Reanimated 4 and Gesture Handler 3 for the swipe
-- ESLint (`eslint-config-expo`) and Prettier
-- Jest (`jest-expo`) unit tests
-- GitHub Actions CI: type check, lint, format check and tests on every push
+| Area          | Choice                                                                                                            |
+| ------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Framework     | [Expo](https://expo.dev) SDK 58, React Native 0.88, React 19, TypeScript (strict)                                 |
+| Navigation    | [Expo Router](https://docs.expo.dev/router/introduction/) (file-based, `src/app`)                                 |
+| Photo library | `expo-media-library` with its new `Query` / `Asset` API                                                           |
+| Images, video | `expo-image` (loads `ph://` assets at display size), `expo-video`                                                 |
+| Gestures      | Gesture Handler 3 (`usePanGesture`) and Reanimated 4 shared values, running on the UI thread                      |
+| Storage       | AsyncStorage                                                                                                      |
+| Quality       | ESLint (`eslint-config-expo`, React Compiler rules), Prettier, Jest, React Native Testing Library, GitHub Actions |
+
+## How it works
+
+```
+src/
+├── app/                 Screens (Expo Router)
+│   ├── _layout.tsx      Stack navigator and app-wide providers
+│   ├── index.tsx        Swipe screen
+│   ├── filters.tsx      Type and month filters
+│   └── review.tsx       Review grid and batch delete
+├── components/          SwipeCard, ActionBar, MediaView, ...
+├── hooks/               useLibrary (permissions + loading), useMarks (persisted state)
+├── lib/                 Pure logic: marks reducer, filters, library access
+└── state/               LibraryContext shared by all screens
+```
+
+- **State is a reducer.** Keep, delete, skip, undo and cleanup after deletion are actions on one `marksReducer` in `src/lib/marks.ts`. It has no React or native dependencies, so it is fully unit tested. The order photos are shown in is derived from it (`queueIds`): unsorted items in library order, then skipped ones.
+- **The swipe runs on the UI thread.** The card's position lives in Reanimated shared values updated by the pan gesture. The card also writes how close each action is (0 to 1) into shared values the buttons read, so the frame, veil, stamp and buttons stay in sync without React re-renders.
+- **Loading is cheap.** The library is read once with `Query.exeForMetadata()`, which returns ids, dates, media types and subtypes without touching files. Images are drawn by `expo-image` straight from Photos at the size they're shown.
+- **Deletion is verified.** Photos can accept a delete request and still keep some items. After deleting, the app checks which items are really gone and only clears those. Anything left stays marked, and the user sees a message.
 
 ## Getting started
 
-Requirements: macOS, [Node.js 22 LTS](https://nodejs.org), and an iPhone.
+Requirements: macOS with Xcode, [Node.js 22 LTS](https://nodejs.org), an iPhone with [Expo Go](https://apps.apple.com/app/expo-go/id982107779).
 
 ```bash
 npm install
-npm start
+npx expo start --tunnel ngrok
 ```
 
-Then scan the QR code with the iPhone camera to open the app in [Expo Go](https://apps.apple.com/app/expo-go/id982107779).
-
-Full photo library access (needed for deleting) will need a development build, which is built locally with Xcode:
+Scan the QR code with the iPhone camera. To install it as a standalone app with Xcode:
 
 ```bash
 npx expo run:ios --device
@@ -48,11 +75,17 @@ npx expo run:ios --device
 | Command             | What it does                             |
 | ------------------- | ---------------------------------------- |
 | `npm start`         | Start the Expo dev server                |
+| `npm test`          | Run the tests                            |
 | `npm run typecheck` | Type check with `tsc`                    |
 | `npm run lint`      | Lint with ESLint                         |
 | `npm run format`    | Format all files with Prettier           |
-| `npm test`          | Run unit tests                           |
 | `npm run check`     | Type check, lint, format check and tests |
+
+## Tests
+
+- **Logic:** the marks reducer, queue order, filters, month grouping and media type detection
+- **Hooks:** `useMarks` saving to and restoring from storage
+- **Components:** the action buttons, and the review screen's keep / delete flow, including when Photos doesn't delete everything and when the user cancels
 
 ## License
 
