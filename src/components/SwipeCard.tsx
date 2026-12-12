@@ -41,6 +41,7 @@ const PREVIEW_MS = 160;
 const HOLD_MS = 120;
 const FLY_OUT_MS = 200;
 const MAX_BORDER = 8;
+const MAX_VEIL_OPACITY = 0.35;
 
 export function SwipeCard({ id, progress, onAction, ref }: Props) {
   const { width, height } = useWindowDimensions();
@@ -161,6 +162,9 @@ export function SwipeCard({ id, progress, onAction, ref }: Props) {
     <GestureDetector gesture={pan}>
       <Animated.View style={[styles.card, cardStyle]}>
         <PhotoView id={id} />
+        <Veil action="keep" progress={progress.keep} />
+        <Veil action="delete" progress={progress.delete} />
+        <Veil action="skip" progress={progress.skip} />
         <Border action="keep" progress={progress.keep} />
         <Border action="delete" progress={progress.delete} />
         <Border action="skip" progress={progress.skip} />
@@ -173,6 +177,17 @@ export function SwipeCard({ id, progress, onAction, ref }: Props) {
 }
 
 type OverlayProps = { action: SwipeAction; progress: SharedValue<number> };
+
+/** A light, tinted layer over the photo so the stamp stands out while deciding. */
+function Veil({ action, progress }: OverlayProps) {
+  const style = useAnimatedStyle(() => ({ opacity: progress.get() * MAX_VEIL_OPACITY }));
+  return (
+    <Animated.View
+      pointerEvents="none"
+      style={[styles.veil, { backgroundColor: ACTION_COLORS[action] }, style]}
+    />
+  );
+}
 
 /** A colored frame around the photo that grows as the action gets closer. */
 function Border({ action, progress }: OverlayProps) {
@@ -233,6 +248,9 @@ const styles = StyleSheet.create({
     transform: [{ scale: 0.95 }],
     opacity: 0.6,
   },
+  veil: {
+    ...StyleSheet.absoluteFill,
+  },
   border: {
     ...StyleSheet.absoluteFill,
     borderRadius: 20,
@@ -243,7 +261,7 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
     borderWidth: 4,
     borderRadius: 8,
-    backgroundColor: 'rgba(0,0,0,0.35)',
+    backgroundColor: 'rgba(255,255,255,0.7)',
   },
   labelText: {
     fontSize: 32,
