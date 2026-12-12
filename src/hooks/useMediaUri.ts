@@ -1,19 +1,19 @@
 import { useEffect, useState } from 'react';
 
-import { getPhotoUri } from '@/lib/library';
+import { getMediaUri } from '@/lib/library';
 
-/** Resolves the file URI for a photo id, or null while it loads. */
-export function usePhotoUri(id: string | undefined) {
+/** Resolves the file URI for a library item, or null while it loads. */
+export function useMediaUri(id: string | undefined) {
   const [uri, setUri] = useState<{ id: string; uri: string } | null>(null);
 
   useEffect(() => {
     if (!id) return;
     let cancelled = false;
-    getPhotoUri(id)
+    getMediaUri(id)
       .then((value) => {
         if (!cancelled) setUri({ id, uri: value });
       })
-      .catch((error: unknown) => console.warn(`Could not load photo ${id}`, error));
+      .catch((error: unknown) => console.warn(`Could not load item ${id}`, error));
     return () => {
       cancelled = true;
     };

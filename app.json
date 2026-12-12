@@ -28,11 +28,12 @@
       [
         "expo-media-library",
         {
-          "photosPermission": "Photo Cleaner shows your photos so you can sort them into keep and delete.",
+          "photosPermission": "Photo Cleaner shows your photos and videos so you can sort them, and deletes the ones you confirm.",
           "savePhotosPermission": false,
-          "granularPermissions": ["photo"]
+          "granularPermissions": ["photo", "video"]
         }
-      ]
+      ],
+      "expo-video"
     ],
     "scheme": "photocleaner"
   }
