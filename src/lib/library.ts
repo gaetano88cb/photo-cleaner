@@ -51,10 +51,35 @@ export function getMediaUri(id: string): Promise<string> {
   return new Asset(id).getUri();
 }
 
+export type DeleteResult = {
+  /** Ids that are no longer in the library. */
+  deleted: string[];
+  /** Ids that are still in the library after the delete call. */
+  remaining: string[];
+};
+
+/** Whether an asset is still in the library. A fresh `Asset` avoids a cached lookup. */
+async function exists(id: string): Promise<boolean> {
+  try {
+    await new Asset(id).getMediaType();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Deletes assets from the library. iOS shows its own confirmation, and the items go to
  * Recently Deleted. Rejects if the user cancels.
+ *
+ * Photos can resolve the request without removing every item (for example items it can't
+ * delete, such as some shared ones), so this checks afterwards which ones are really gone.
  */
-export function deleteAssets(ids: readonly string[]): Promise<void> {
-  return Asset.delete(ids.map((id) => new Asset(id)));
+export async function deleteAssets(ids: readonly string[]): Promise<DeleteResult> {
+  await Asset.delete(ids.map((id) => new Asset(id)));
+  const stillThere = await Promise.all(ids.map(exists));
+  return {
+    deleted: ids.filter((_, i) => !stillThere[i]),
+    remaining: ids.filter((_, i) => stillThere[i]),
+  };
 }

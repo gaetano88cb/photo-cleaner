@@ -22,7 +22,7 @@ const COLUMNS = 3;
 const GAP = 2;
 
 export default function ReviewScreen() {
-  const { items, state, decide, afterDelete } = useLibraryContext();
+  const { items, library, state, decide, afterDelete } = useLibraryContext();
   const { width } = useWindowDimensions();
   const size = (width - GAP * (COLUMNS - 1)) / COLUMNS;
 
@@ -51,9 +51,16 @@ export default function ReviewScreen() {
     setError(null);
     setDeleting(true);
     try {
-      await deleteAssets(toDelete);
-      afterDelete(toDelete);
-      router.back();
+      const { deleted, remaining } = await deleteAssets(toDelete);
+      if (deleted.length > 0) afterDelete(deleted);
+      if (remaining.length === 0) {
+        router.back();
+      } else {
+        setError(
+          `${remaining.length.toLocaleString()} of ${toDelete.length.toLocaleString()} items ` +
+            `were not deleted by Photos. They are still marked, so you can try again.`,
+        );
+      }
     } catch (e) {
       // iOS rejects when the user taps "Don't Allow" in its confirmation. That needs no message.
       const message = e instanceof Error ? e.message : String(e);
@@ -62,6 +69,14 @@ export default function ReviewScreen() {
       setDeleting(false);
     }
   };
+
+  if (library.status === 'loading') {
+    return (
+      <View style={styles.empty}>
+        <ActivityIndicator />
+      </View>
+    );
+  }
 
   if (shown.length === 0) {
     return (
