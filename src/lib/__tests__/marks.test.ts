@@ -6,12 +6,14 @@ import {
   initialMarksState,
   marksReducer,
   parseMarksState,
-  unsortedIds,
+  queueIds,
   type MarksState,
 } from '../marks';
 
 const decide = (state: MarksState, id: string, decision: 'keep' | 'delete') =>
   marksReducer(state, { type: 'decide', id, decision });
+const skip = (state: MarksState, id: string) => marksReducer(state, { type: 'skip', id });
+const undo = (state: MarksState) => marksReducer(state, { type: 'undo' });
 
 describe('marksReducer', () => {
   it('records a decision and adds it to history', () => {
@@ -21,15 +23,13 @@ describe('marksReducer', () => {
   });
 
   it('undo removes the most recent decision only', () => {
-    let state = decide(initialMarksState, 'a', 'keep');
-    state = decide(state, 'b', 'delete');
-    state = marksReducer(state, { type: 'undo' });
+    const state = undo(decide(decide(initialMarksState, 'a', 'keep'), 'b', 'delete'));
     expect(state.marks).toEqual({ a: 'keep' });
     expect(state.history).toEqual(['a']);
   });
 
   it('undo with no history returns the same state', () => {
-    expect(marksReducer(initialMarksState, { type: 'undo' })).toBe(initialMarksState);
+    expect(undo(initialMarksState)).toBe(initialMarksState);
   });
 
   it('re-deciding an id moves it to the end of history without duplicates', () => {
@@ -47,28 +47,67 @@ describe('marksReducer', () => {
     expect(state.history[0]).toBe('id5');
     expect(Object.keys(state.marks)).toHaveLength(HISTORY_LIMIT + 5);
   });
+
+  it('skip leaves the photo unmarked', () => {
+    const state = skip(initialMarksState, 'a');
+    expect(state.marks).toEqual({});
+    expect(state.skipped).toEqual(['a']);
+    expect(state.history).toEqual(['a']);
+  });
+
+  it('deciding a skipped photo removes it from skipped', () => {
+    const state = decide(skip(initialMarksState, 'a'), 'a', 'delete');
+    expect(state.skipped).toEqual([]);
+    expect(state.marks).toEqual({ a: 'delete' });
+  });
+
+  it('undo reverts a skip', () => {
+    const state = undo(skip(decide(initialMarksState, 'a', 'keep'), 'b'));
+    expect(state.skipped).toEqual([]);
+    expect(state.marks).toEqual({ a: 'keep' });
+  });
 });
 
-describe('unsortedIds', () => {
-  it('keeps order and skips sorted ids', () => {
-    expect(unsortedIds(['a', 'b', 'c', 'd'], { b: 'keep', d: 'delete' })).toEqual(['a', 'c']);
+describe('queueIds', () => {
+  it('keeps library order and leaves out sorted photos', () => {
+    const state = decide(decide(initialMarksState, 'b', 'keep'), 'd', 'delete');
+    expect(queueIds(['a', 'b', 'c', 'd'], state)).toEqual(['a', 'c']);
+  });
+
+  it('moves skipped photos to the end, in the order they were skipped', () => {
+    const state = skip(skip(initialMarksState, 'b'), 'a');
+    expect(queueIds(['a', 'b', 'c', 'd'], state)).toEqual(['c', 'd', 'b', 'a']);
+  });
+
+  it('skipping a photo again sends it to the back', () => {
+    let state = skip(skip(initialMarksState, 'a'), 'b');
+    state = skip(state, 'a');
+    expect(queueIds(['a', 'b'], state)).toEqual(['b', 'a']);
   });
 
   it('puts an undone photo back at the front of the queue', () => {
     const ids = ['a', 'b', 'c'];
-    let state = decide(initialMarksState, 'a', 'keep');
-    state = decide(state, 'b', 'delete');
-    state = marksReducer(state, { type: 'undo' });
-    expect(unsortedIds(ids, state.marks)[0]).toBe('b');
+    expect(
+      queueIds(ids, undo(decide(decide(initialMarksState, 'a', 'keep'), 'b', 'delete')))[0],
+    ).toBe('b');
+    expect(queueIds(ids, undo(skip(decide(initialMarksState, 'a', 'keep'), 'b')))[0]).toBe('b');
+  });
+
+  it('ignores skipped photos no longer in the library', () => {
+    expect(queueIds(['a'], skip(initialMarksState, 'gone'))).toEqual(['a']);
   });
 });
 
 describe('countMarks', () => {
-  it('ignores marks for photos no longer in the library', () => {
-    expect(countMarks(['a', 'b', 'c'], { a: 'keep', b: 'delete', gone: 'delete' })).toEqual({
+  it('counts only photos still in the library', () => {
+    let state = decide(decide(initialMarksState, 'a', 'keep'), 'b', 'delete');
+    state = decide(state, 'gone', 'delete');
+    state = skip(state, 'c');
+    expect(countMarks(['a', 'b', 'c', 'd'], state)).toEqual({
       keep: 1,
       delete: 1,
       sorted: 2,
+      skipped: 1,
     });
   });
 });
@@ -80,19 +119,26 @@ describe('parseMarksState', () => {
     expect(parseMarksState('42')).toEqual(initialMarksState);
   });
 
-  it('drops unknown decisions and history entries without a mark', () => {
+  it('drops unknown decisions and history entries it cannot undo', () => {
     const raw = JSON.stringify({
       marks: { a: 'keep', b: 'maybe', c: 'delete' },
-      history: ['a', 'b', 'c', 7],
+      skipped: ['d', 'a', 5],
+      history: ['a', 'b', 'c', 'd', 7],
     });
     expect(parseMarksState(raw)).toEqual({
       marks: { a: 'keep', c: 'delete' },
-      history: ['a', 'c'],
+      skipped: ['d'],
+      history: ['a', 'c', 'd'],
     });
   });
 
+  it('reads state saved before skip existed', () => {
+    const raw = JSON.stringify({ marks: { a: 'keep' }, history: ['a'] });
+    expect(parseMarksState(raw)).toEqual({ marks: { a: 'keep' }, skipped: [], history: ['a'] });
+  });
+
   it('round-trips a saved state', () => {
-    const state = decide(decide(initialMarksState, 'a', 'keep'), 'b', 'delete');
+    const state = skip(decide(decide(initialMarksState, 'a', 'keep'), 'b', 'delete'), 'c');
     expect(parseMarksState(JSON.stringify(state))).toEqual(state);
   });
 });

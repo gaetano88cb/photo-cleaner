@@ -2,44 +2,71 @@ import * as Haptics from 'expo-haptics';
 import { presentPermissionsPicker } from 'expo-media-library';
 import { useCallback, useMemo, useRef } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useSharedValue } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ActionBar } from '@/components/ActionBar';
 import { PermissionPrompt } from '@/components/PermissionPrompt';
-import { NextCard, SwipeCard, type SwipeCardHandle } from '@/components/SwipeCard';
+import {
+  NextCard,
+  SwipeCard,
+  type ActionProgress,
+  type SwipeCardHandle,
+} from '@/components/SwipeCard';
 import { useMarks } from '@/hooks/useMarks';
 import { usePhotoLibrary } from '@/hooks/usePhotoLibrary';
-import { countMarks, unsortedIds, type Decision } from '@/lib/marks';
+import { ACTION_COLORS } from '@/lib/actionColors';
+import { countMarks, queueIds, type SwipeAction } from '@/lib/marks';
 
 export default function SwipeScreen() {
   const { permission, requestPermission, limited, library, reload } = usePhotoLibrary();
-  const { loaded, marks, canUndo, decide, undo } = useMarks();
+  const { loaded, state, canUndo, decide, skip, undo } = useMarks();
   const cardRef = useRef<SwipeCardHandle>(null);
+  const keepProgress = useSharedValue(0);
+  const deleteProgress = useSharedValue(0);
+  const skipProgress = useSharedValue(0);
+  const progress: ActionProgress = useMemo(
+    () => ({ keep: keepProgress, delete: deleteProgress, skip: skipProgress }),
+    [keepProgress, deleteProgress, skipProgress],
+  );
 
   const ids = useMemo(
     () => (library.status === 'ready' ? library.items.map((item) => item.id) : []),
     [library],
   );
-  const queue = useMemo(() => unsortedIds(ids, marks), [ids, marks]);
-  const counts = useMemo(() => countMarks(ids, marks), [ids, marks]);
+  const queue = useMemo(() => queueIds(ids, state), [ids, state]);
+  const counts = useMemo(() => countMarks(ids, state), [ids, state]);
   const [current, next] = queue;
 
-  const handleDecide = useCallback(
-    (id: string, decision: Decision) => {
+  const resetProgress = useCallback(() => {
+    keepProgress.set(0);
+    deleteProgress.set(0);
+    skipProgress.set(0);
+  }, [keepProgress, deleteProgress, skipProgress]);
+
+  const handleAction = useCallback(
+    (id: string, action: SwipeAction) => {
+      resetProgress();
+      if (action === 'skip') {
+        void Haptics.selectionAsync();
+        skip(id);
+        return;
+      }
       void Haptics.impactAsync(
-        decision === 'delete'
+        action === 'delete'
           ? Haptics.ImpactFeedbackStyle.Medium
           : Haptics.ImpactFeedbackStyle.Light,
       );
-      decide(id, decision);
+      decide(id, action);
     },
-    [decide],
+    [decide, skip, resetProgress],
   );
 
   const handleUndo = useCallback(() => {
     void Haptics.selectionAsync();
+    resetProgress();
     undo();
-  }, [undo]);
+  }, [undo, resetProgress]);
 
   if (!permission)
     return (
@@ -84,6 +111,12 @@ export default function SwipeScreen() {
           <Text style={styles.keep}>{counts.keep.toLocaleString()} keep</Text>
           {'  ·  '}
           <Text style={styles.delete}>{counts.delete.toLocaleString()} delete</Text>
+          {counts.skipped > 0 && (
+            <>
+              {'  ·  '}
+              <Text style={styles.skip}>{counts.skipped.toLocaleString()} skipped</Text>
+            </>
+          )}
         </Text>
         {limited && (
           <Pressable onPress={() => void presentPermissionsPicker(['photo'])}>
@@ -96,7 +129,13 @@ export default function SwipeScreen() {
         {current ? (
           <>
             {next && <NextCard key={next} id={next} />}
-            <SwipeCard key={current} ref={cardRef} id={current} onDecide={handleDecide} />
+            <SwipeCard
+              key={current}
+              ref={cardRef}
+              id={current}
+              progress={progress}
+              onAction={handleAction}
+            />
           </>
         ) : (
           <Centered>
@@ -111,11 +150,11 @@ export default function SwipeScreen() {
       </View>
 
       <ActionBar
+        progress={progress}
         canUndo={canUndo}
         disabled={!current}
-        onDelete={() => cardRef.current?.swipe('delete')}
+        onAction={(action) => cardRef.current?.swipe(action)}
         onUndo={handleUndo}
-        onKeep={() => cardRef.current?.swipe('keep')}
       />
     </SafeAreaView>
   );
@@ -131,8 +170,9 @@ const styles = StyleSheet.create({
   header: { alignItems: 'center', paddingVertical: 12, gap: 4 },
   progress: { fontSize: 17, fontWeight: '600' },
   counts: { fontSize: 15, color: '#666' },
-  keep: { color: '#34c759', fontWeight: '600' },
-  delete: { color: '#ff3b30', fontWeight: '600' },
+  keep: { color: ACTION_COLORS.keep, fontWeight: '600' },
+  delete: { color: ACTION_COLORS.delete, fontWeight: '600' },
+  skip: { color: ACTION_COLORS.skip, fontWeight: '600' },
   deck: { flex: 1, marginHorizontal: 16 },
   doneTitle: { fontSize: 24, fontWeight: '700' },
   muted: { fontSize: 15, color: '#666', textAlign: 'center' },

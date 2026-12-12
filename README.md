@@ -8,8 +8,10 @@ Built with **React Native**, **Expo** and **TypeScript**.
 
 ## Features
 
-- Swipe through your library: right to keep, left to delete (or use the buttons)
-- Undo, up to the last 100 choices
+- Swipe through your library: right to keep, left to delete, up to skip (or use the buttons)
+- A colored frame and stamp on the photo, and the matching button lighting up, show which choice you're about to make
+- Skipped photos stay unmarked and come back after the rest
+- Undo, up to the last 100 choices (skips included)
 - Your choices are saved on the phone, so photos you've already sorted are skipped next time
 
 ## Planned

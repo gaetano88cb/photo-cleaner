@@ -3,7 +3,7 @@ import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { initialMarksState, marksReducer, type Decision } from '@/lib/marks';
 import { loadMarks, saveMarks } from '@/lib/storage';
 
-/** Keep/delete decisions, saved on the device so sorting can resume later. */
+/** Keep/delete decisions and skips, saved on the device so sorting can resume later. */
 export function useMarks() {
   const [state, dispatch] = useReducer(marksReducer, initialMarksState);
   const [loaded, setLoaded] = useState(false);
@@ -37,13 +37,15 @@ export function useMarks() {
   const decide = useCallback((id: string, decision: Decision) => {
     dispatch({ type: 'decide', id, decision });
   }, []);
+  const skip = useCallback((id: string) => dispatch({ type: 'skip', id }), []);
   const undo = useCallback(() => dispatch({ type: 'undo' }), []);
 
   return {
     loaded,
-    marks: state.marks,
+    state,
     canUndo: state.history.length > 0,
     decide,
+    skip,
     undo,
   };
 }
