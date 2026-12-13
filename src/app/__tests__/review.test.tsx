@@ -7,6 +7,8 @@ import { initialMarksState, marksReducer, type Decision, type MarksState } from 
 
 const mockDeleteAssets = jest.fn<(ids: readonly string[]) => Promise<DeleteResult>>();
 const mockBack = jest.fn();
+const mockReplace = jest.fn();
+let mockParams: { show?: string } = {};
 const mockAfterDelete = jest.fn();
 const mockLibraryContext = createContext<object>({});
 
@@ -14,7 +16,11 @@ jest.mock('@/lib/library', () => ({
   deleteAssets: (ids: readonly string[]) => mockDeleteAssets(ids),
   thumbnailSource: (id: string) => ({ uri: id }),
 }));
-jest.mock('expo-router', () => ({ router: { back: () => mockBack() } }));
+jest.mock('expo-router', () => ({
+  router: { back: () => mockBack(), replace: (href: string) => mockReplace(href) },
+  Stack: { Screen: () => null },
+  useLocalSearchParams: () => mockParams,
+}));
 jest.mock('@/state/LibraryContext', () => ({
   useLibraryContext: () =>
     jest.requireActual<typeof import('react')>('react').use(mockLibraryContext),
@@ -60,6 +66,8 @@ describe('ReviewScreen', () => {
     mockDeleteAssets.mockReset();
     mockBack.mockReset();
     mockAfterDelete.mockReset();
+    mockReplace.mockReset();
+    mockParams = {};
   });
 
   it('shows an empty state when nothing is marked', async () => {
@@ -108,5 +116,46 @@ describe('ReviewScreen', () => {
     await waitFor(() => expect(screen.getByText('Delete 1 item')).toBeOnTheScreen());
     expect(screen.queryByText(/cancelled/)).toBeNull();
     expect(mockAfterDelete).not.toHaveBeenCalled();
+  });
+
+  it('lists kept items and lets the user move one to the deletion review', async () => {
+    mockParams = { show: 'keep' };
+    const initial = ['a', 'b'].reduce(
+      (st, id) => marksReducer(st, { type: 'decide', id, decision: 'keep' }),
+      marksReducer(initialMarksState, { type: 'decide', id: 'c', decision: 'delete' }),
+    );
+    await render(<Harness initial={initial} />);
+
+    const tiles = screen.getAllByRole('button', { name: 'Kept. Tap to delete' });
+    expect(tiles).toHaveLength(2);
+    expect(screen.queryByText(/^Delete/)).toBeNull();
+
+    await fireEvent.press(tiles[0]);
+    await fireEvent.press(screen.getByText('1 marked for deletion · Review'));
+    expect(mockReplace).toHaveBeenCalledWith('/review');
+  });
+
+  it('lists skipped items that have no decision yet', async () => {
+    mockParams = { show: 'skip' };
+    const initial = marksReducer(marksReducer(initialMarksState, { type: 'skip', id: 'a' }), {
+      type: 'skip',
+      id: 'b',
+    });
+    await render(
+      <Harness initial={marksReducer(initial, { type: 'decide', id: 'b', decision: 'keep' })} />,
+    );
+
+    const tiles = screen.getAllByRole('button', { name: 'Skipped. Tap to delete' });
+    expect(tiles).toHaveLength(1);
+    await fireEvent.press(tiles[0]);
+    expect(
+      screen.getByRole('button', { name: 'Marked for deletion. Tap to keep' }),
+    ).toBeOnTheScreen();
+  });
+
+  it('shows an empty state for each group', async () => {
+    mockParams = { show: 'skip' };
+    await render(<Harness initial={initialMarksState} />);
+    expect(screen.getByText('Nothing skipped')).toBeOnTheScreen();
   });
 });

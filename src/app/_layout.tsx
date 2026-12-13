@@ -15,6 +15,7 @@ export default function RootLayout() {
         */}
         <Stack screenOptions={{ headerTransparent: false }}>
           <Stack.Screen name="index" options={{ title: 'Photo Cleaner' }} />
+          <Stack.Screen name="swipe" options={{ title: 'Sort' }} />
           <Stack.Screen name="filters" options={{ title: 'Filter', presentation: 'modal' }} />
           <Stack.Screen name="review" options={{ title: 'Review' }} />
         </Stack>
