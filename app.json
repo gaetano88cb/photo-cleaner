@@ -33,7 +33,9 @@
           "granularPermissions": ["photo", "video"]
         }
       ],
-      "expo-video"
+      "expo-video",
+      "expo-font",
+      "expo-asset"
     ],
     "scheme": "photocleaner"
   }

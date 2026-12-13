@@ -54,7 +54,7 @@ describe('Dashboard', () => {
 
   it('invites the user to start when nothing is sorted', async () => {
     await renderWith(initialMarksState);
-    expect(screen.getByText('0% sorted')).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: '0% sorted' })).toBeOnTheScreen();
     expect(screen.getByText('Start sorting')).toBeOnTheScreen();
     expect(screen.queryByText(/Review and delete/)).toBeNull();
   });
@@ -68,8 +68,8 @@ describe('Dashboard', () => {
       ),
     );
 
-    expect(screen.getByText('50% sorted')).toBeOnTheScreen();
-    expect(screen.getByText('2 of 4 photos and videos')).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: '50% sorted' })).toBeOnTheScreen();
+    expect(screen.getByText('2 / 4')).toBeOnTheScreen();
     expect(screen.getByText('2 left')).toBeOnTheScreen();
     expect(screen.getByText('2 left of 3')).toBeOnTheScreen();
     expect(screen.getByText('All 1 sorted')).toBeOnTheScreen();
