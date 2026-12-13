@@ -14,7 +14,12 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ACTION_COLORS } from '@/lib/actionColors';
 import { formatDuration } from '@/lib/filters';
-import { deleteAssets, thumbnailSource, type LibraryItem } from '@/lib/library';
+import {
+  deleteAssets,
+  LIBRARY_IMAGE_CACHE,
+  thumbnailSource,
+  type LibraryItem,
+} from '@/lib/library';
 import type { Decision } from '@/lib/marks';
 import { idsInGroup, parseMarkedGroup, type MarkedGroup } from '@/lib/stats';
 import { useLibraryContext } from '@/state/LibraryContext';
@@ -220,6 +225,7 @@ function Tile({ item, size, mark, dimmed, onPress }: TileProps) {
     >
       <Image
         source={thumbnailSource(item.id)}
+        cachePolicy={LIBRARY_IMAGE_CACHE}
         style={[StyleSheet.absoluteFill, dimmed && styles.kept]}
         contentFit="cover"
         recyclingKey={item.id}

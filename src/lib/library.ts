@@ -1,3 +1,4 @@
+import { Image, type ImageProps } from 'expo-image';
 import {
   Asset,
   AssetField,
@@ -44,6 +45,26 @@ export async function loadLibrary(): Promise<LibraryItem[]> {
  */
 export function thumbnailSource(id: string) {
   return { uri: id.startsWith('ph://') ? id : `ph://${id}` };
+}
+
+/**
+ * Cache policy for library images. Photos already keeps every image on the device, so a disk
+ * cache only stores a second, re-encoded copy of each one in the app's own storage. With the
+ * default (`disk`) that grew by more than a megabyte for every photo swiped, and was never cleaned
+ * up. Memory is enough to keep scrolling and swiping smooth.
+ */
+export const LIBRARY_IMAGE_CACHE: ImageProps['cachePolicy'] = 'memory';
+
+/**
+ * Deletes the image disk cache. Earlier versions of the app filled it with a copy of every photo
+ * shown, and nothing in the app needs it now, so this frees that space on every launch.
+ */
+export async function clearImageDiskCache(): Promise<void> {
+  try {
+    await Image.clearDiskCache();
+  } catch (error: unknown) {
+    console.warn('Could not clear the image cache', error);
+  }
 }
 
 /** Resolves a playable file URI for a video. May download it from iCloud first. */

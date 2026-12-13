@@ -4,7 +4,7 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { useMediaUri } from '@/hooks/useMediaUri';
 import { formatDuration } from '@/lib/filters';
-import { thumbnailSource, type LibraryItem } from '@/lib/library';
+import { LIBRARY_IMAGE_CACHE, thumbnailSource, type LibraryItem } from '@/lib/library';
 
 type Props = {
   item: LibraryItem;
@@ -18,6 +18,7 @@ export function MediaView({ item, playVideo = false }: Props) {
     <View style={styles.container}>
       <Image
         source={thumbnailSource(item.id)}
+        cachePolicy={LIBRARY_IMAGE_CACHE}
         style={StyleSheet.absoluteFill}
         contentFit="contain"
         transition={120}

@@ -1,10 +1,16 @@
 import { Stack } from 'expo-router';
+import { useEffect } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
+import { clearImageDiskCache } from '@/lib/library';
 import { LibraryProvider } from '@/state/LibraryContext';
 
 export default function RootLayout() {
+  useEffect(() => {
+    void clearImageDiskCache();
+  }, []);
+
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <LibraryProvider>
