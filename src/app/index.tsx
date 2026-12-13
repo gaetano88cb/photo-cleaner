@@ -1,237 +1,230 @@
-import * as Haptics from 'expo-haptics';
-import { Link, Stack } from 'expo-router';
 import { presentPermissionsPicker } from 'expo-media-library';
-import { useCallback, useMemo, useRef } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
-import { useSharedValue } from 'react-native-reanimated';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { router, type Href } from 'expo-router';
+import { useMemo } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { ActionBar } from '@/components/ActionBar';
-import { HeaderButton } from '@/components/HeaderButton';
-import { PermissionPrompt } from '@/components/PermissionPrompt';
-import {
-  NextCard,
-  SwipeCard,
-  type ActionProgress,
-  type SwipeCardHandle,
-} from '@/components/SwipeCard';
+import { LibraryGate } from '@/components/LibraryGate';
 import { ACTION_COLORS } from '@/lib/actionColors';
-import { applyFilter, describeFilter } from '@/lib/filters';
-import { countMarks, idsMarkedForDeletion, queueIds, type SwipeAction } from '@/lib/marks';
+import { ALL_FILTER, kindLabel } from '@/lib/filters';
+import type { MediaKind } from '@/lib/library';
+import { summarizeLibrary } from '@/lib/stats';
 import { useLibraryContext } from '@/state/LibraryContext';
 
-export default function SwipeScreen() {
-  const {
-    permission,
-    requestPermission,
-    limited,
-    library,
-    reload,
-    items,
-    filter,
-    loaded,
-    state,
-    canUndo,
-    decide,
-    skip,
-    undo,
-  } = useLibraryContext();
-  const cardRef = useRef<SwipeCardHandle>(null);
-  const keepProgress = useSharedValue(0);
-  const deleteProgress = useSharedValue(0);
-  const skipProgress = useSharedValue(0);
-  const progress: ActionProgress = useMemo(
-    () => ({ keep: keepProgress, delete: deleteProgress, skip: skipProgress }),
-    [keepProgress, deleteProgress, skipProgress],
-  );
+const UNSEEN_COLOR = '#d1d1d6';
+const KINDS: MediaKind[] = ['photo', 'video', 'screenshot'];
 
-  const visible = useMemo(() => applyFilter(items, filter), [items, filter]);
-  const byId = useMemo(() => new Map(items.map((item) => [item.id, item])), [items]);
-  const ids = useMemo(() => visible.map((item) => item.id), [visible]);
-  const queue = useMemo(() => queueIds(ids, state), [ids, state]);
-  const counts = useMemo(() => countMarks(ids, state), [ids, state]);
-  const toDelete = useMemo(
-    () =>
-      idsMarkedForDeletion(
-        items.map((item) => item.id),
-        state,
-      ).length,
-    [items, state],
-  );
-  const current = queue[0] === undefined ? undefined : byId.get(queue[0]);
-  const next = queue[1] === undefined ? undefined : byId.get(queue[1]);
-
-  const resetProgress = useCallback(() => {
-    keepProgress.set(0);
-    deleteProgress.set(0);
-    skipProgress.set(0);
-  }, [keepProgress, deleteProgress, skipProgress]);
-
-  const handleAction = useCallback(
-    (id: string, action: SwipeAction) => {
-      resetProgress();
-      if (action === 'skip') {
-        void Haptics.selectionAsync();
-        skip(id);
-        return;
-      }
-      void Haptics.impactAsync(
-        action === 'delete'
-          ? Haptics.ImpactFeedbackStyle.Medium
-          : Haptics.ImpactFeedbackStyle.Light,
-      );
-      decide(id, action);
-    },
-    [decide, skip, resetProgress],
-  );
-
-  const handleUndo = useCallback(() => {
-    void Haptics.selectionAsync();
-    resetProgress();
-    undo();
-  }, [undo, resetProgress]);
-
-  if (!permission)
-    return (
-      <Centered>
-        <ActivityIndicator />
-      </Centered>
-    );
-  if (!permission.granted) {
-    return (
-      <PermissionPrompt
-        canAskAgain={permission.canAskAgain}
-        onRequest={() => void requestPermission()}
-      />
-    );
-  }
-  if (library.status === 'loading' || !loaded) {
-    return (
-      <Centered>
-        <ActivityIndicator />
-        <Text style={styles.muted}>Reading your library…</Text>
-      </Centered>
-    );
-  }
-  if (library.status === 'error') {
-    return (
-      <Centered>
-        <Text style={styles.muted}>{library.message}</Text>
-        <Pressable onPress={reload}>
-          <Text style={styles.link}>Try again</Text>
-        </Pressable>
-      </Centered>
-    );
-  }
-
+export default function DashboardRoute() {
   return (
-    <SafeAreaView style={styles.screen} edges={['bottom']}>
-      <Stack.Screen
-        options={{
-          headerLeft: () => <HeaderButton href="/filters" label="Filter" />,
-          headerRight: () => (
-            <HeaderButton
-              href="/review"
-              label={toDelete > 0 ? `Review (${toDelete.toLocaleString()})` : 'Review'}
-            />
-          ),
-        }}
-      />
-      <View style={styles.header}>
-        <Link href="/filters" asChild>
-          <Pressable hitSlop={6}>
-            <Text style={styles.filter}>{describeFilter(filter)} ▾</Text>
-          </Pressable>
-        </Link>
-        <Text style={styles.progress}>
-          {counts.sorted.toLocaleString()} of {ids.length.toLocaleString()} sorted
-        </Text>
-        <Text style={styles.counts}>
-          <Text style={styles.keep}>{counts.keep.toLocaleString()} keep</Text>
-          {'  ·  '}
-          <Text style={styles.delete}>{counts.delete.toLocaleString()} delete</Text>
-          {counts.skipped > 0 && (
-            <>
-              {'  ·  '}
-              <Text style={styles.skip}>{counts.skipped.toLocaleString()} skipped</Text>
-            </>
-          )}
-        </Text>
-        {limited && (
-          <Pressable onPress={() => void presentPermissionsPicker(['photo', 'video'])}>
-            <Text style={styles.link}>You gave access to some items only. Choose more</Text>
-          </Pressable>
-        )}
-      </View>
-
-      <View style={styles.deck}>
-        {current ? (
-          <>
-            {next && <NextCard key={next.id} item={next} />}
-            <SwipeCard
-              key={current.id}
-              ref={cardRef}
-              item={current}
-              progress={progress}
-              onAction={handleAction}
-            />
-          </>
-        ) : (
-          <Centered>
-            <Text style={styles.doneTitle}>
-              {ids.length === 0 ? 'Nothing here' : 'All sorted 🎉'}
-            </Text>
-            <Text style={styles.muted}>
-              {ids.length === 0
-                ? 'No photos or videos match this filter.'
-                : `${toDelete.toLocaleString()} items are marked for deletion.`}
-            </Text>
-            {toDelete > 0 && (
-              <Link href="/review" asChild>
-                <Pressable style={styles.primaryButton}>
-                  <Text style={styles.primaryButtonText}>Review and delete</Text>
-                </Pressable>
-              </Link>
-            )}
-          </Centered>
-        )}
-      </View>
-
-      <ActionBar
-        progress={progress}
-        canUndo={canUndo}
-        disabled={!current}
-        onAction={(action) => cardRef.current?.swipe(action)}
-        onUndo={handleUndo}
-      />
-    </SafeAreaView>
+    <LibraryGate>
+      <Dashboard />
+    </LibraryGate>
   );
 }
 
-function Centered({ children }: { children: React.ReactNode }) {
-  return <View style={styles.centered}>{children}</View>;
+function Dashboard() {
+  const { items, state, limited, setFilter } = useLibraryContext();
+  const stats = useMemo(() => summarizeLibrary(items, state), [items, state]);
+  const left = stats.unseen + stats.skipped;
+  const percent = Math.floor(stats.progress * 100);
+
+  const sortKind = (kind: MediaKind | 'all') => {
+    setFilter({ ...ALL_FILTER, kind });
+    router.push('/swipe');
+  };
+
+  return (
+    <ScrollView contentContainerStyle={styles.content}>
+      <View style={styles.card}>
+        <Text style={styles.percent} accessibilityRole="header">
+          {percent}% sorted
+        </Text>
+        <Text style={styles.muted}>
+          {stats.sorted.toLocaleString()} of {stats.total.toLocaleString()} photos and videos
+        </Text>
+        <ProgressBar
+          segments={[
+            { count: stats.keep, color: ACTION_COLORS.keep },
+            { count: stats.delete, color: ACTION_COLORS.delete },
+            { count: stats.skipped, color: ACTION_COLORS.skip },
+            { count: stats.unseen, color: UNSEEN_COLOR },
+          ]}
+          total={stats.total}
+        />
+      </View>
+
+      <View style={styles.tiles}>
+        <StatTile
+          label="Kept"
+          value={stats.keep}
+          color={ACTION_COLORS.keep}
+          href="/review?show=keep"
+        />
+        <StatTile
+          label="To delete"
+          value={stats.delete}
+          color={ACTION_COLORS.delete}
+          href="/review"
+        />
+        <StatTile
+          label="Skipped"
+          value={stats.skipped}
+          color={ACTION_COLORS.skip}
+          href="/review?show=skip"
+        />
+        <StatTile label="Not seen yet" value={stats.unseen} color="#8e8e93" href="/swipe" />
+      </View>
+
+      <Pressable
+        style={({ pressed }) => [styles.primary, pressed && styles.pressed]}
+        onPress={() => sortKind('all')}
+        accessibilityRole="button"
+      >
+        <Text style={styles.primaryText}>
+          {left === 0 ? 'All sorted 🎉' : stats.sorted === 0 ? 'Start sorting' : 'Continue sorting'}
+        </Text>
+        {left > 0 && <Text style={styles.primaryDetail}>{left.toLocaleString()} left</Text>}
+      </Pressable>
+
+      {stats.delete > 0 && (
+        <Pressable
+          style={({ pressed }) => [styles.secondary, pressed && styles.pressed]}
+          onPress={() => router.push('/review')}
+          accessibilityRole="button"
+        >
+          <Text style={styles.secondaryText}>
+            Review and delete {stats.delete.toLocaleString()}{' '}
+            {stats.delete === 1 ? 'item' : 'items'}
+          </Text>
+        </Pressable>
+      )}
+
+      <Text style={styles.section}>By type</Text>
+      <View style={styles.list}>
+        {KINDS.filter((kind) => stats.byKind[kind].total > 0).map((kind) => {
+          const { total, left: kindLeft } = stats.byKind[kind];
+          return (
+            <Pressable
+              key={kind}
+              style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+              onPress={() => sortKind(kind)}
+              accessibilityRole="button"
+              accessibilityHint={`Sort ${kindLabel(kind).toLowerCase()} only`}
+            >
+              <Text style={styles.rowLabel}>{kindLabel(kind)}</Text>
+              <Text style={styles.rowDetail}>
+                {kindLeft === 0
+                  ? `All ${total.toLocaleString()} sorted`
+                  : `${kindLeft.toLocaleString()} left of ${total.toLocaleString()}`}
+              </Text>
+              <Text style={styles.chevron}>›</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+
+      {limited && (
+        <Pressable onPress={() => void presentPermissionsPicker(['photo', 'video'])}>
+          <Text style={styles.link}>You gave access to some items only. Choose more</Text>
+        </Pressable>
+      )}
+    </ScrollView>
+  );
+}
+
+/** Named `count`, not `value`: Reanimated's Babel plugin treats `x.value` in styles as a shared value. */
+type Segment = { count: number; color: string };
+
+function ProgressBar({ segments, total }: { segments: Segment[]; total: number }) {
+  return (
+    <View style={styles.bar}>
+      {total > 0 &&
+        segments
+          .filter((s) => s.count > 0)
+          .map((s) => <View key={s.color} style={{ flex: s.count, backgroundColor: s.color }} />)}
+    </View>
+  );
+}
+
+type StatTileProps = { label: string; value: number; color: string; href: Href };
+
+function StatTile({ label, value, color, href }: StatTileProps) {
+  return (
+    <Pressable
+      style={({ pressed }) => [styles.tile, pressed && styles.pressed]}
+      onPress={() => router.push(href)}
+      accessibilityRole="button"
+      accessibilityLabel={`${label}: ${value.toLocaleString()}`}
+    >
+      <View style={[styles.dot, { backgroundColor: color }]} />
+      <Text style={styles.tileValue}>{value.toLocaleString()}</Text>
+      <Text style={styles.tileLabel}>{label}</Text>
+    </Pressable>
+  );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1 },
-  centered: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, padding: 24 },
-  header: { alignItems: 'center', paddingVertical: 12, gap: 4 },
-  filter: { fontSize: 15, color: '#007aff', fontWeight: '600' },
-  progress: { fontSize: 17, fontWeight: '600' },
-  primaryButton: {
+  content: { padding: 16, gap: 12, paddingBottom: 40 },
+  card: { backgroundColor: '#f2f2f7', borderRadius: 16, padding: 16, gap: 6 },
+  percent: { fontSize: 34, fontWeight: '700' },
+  muted: { fontSize: 15, color: '#666' },
+  bar: {
+    flexDirection: 'row',
+    height: 12,
+    borderRadius: 6,
+    overflow: 'hidden',
+    backgroundColor: UNSEEN_COLOR,
     marginTop: 8,
-    backgroundColor: '#ff3b30',
-    paddingHorizontal: 24,
-    paddingVertical: 12,
-    borderRadius: 12,
+    gap: 2,
   },
-  primaryButtonText: { color: '#fff', fontSize: 17, fontWeight: '600' },
-  counts: { fontSize: 15, color: '#666' },
-  keep: { color: ACTION_COLORS.keep, fontWeight: '600' },
-  delete: { color: ACTION_COLORS.delete, fontWeight: '600' },
-  skip: { color: ACTION_COLORS.skip, fontWeight: '600' },
-  deck: { flex: 1, marginHorizontal: 16 },
-  doneTitle: { fontSize: 24, fontWeight: '700' },
-  muted: { fontSize: 15, color: '#666', textAlign: 'center' },
-  link: { fontSize: 15, color: '#007aff', textAlign: 'center' },
+  tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  tile: {
+    flexBasis: '47%',
+    flexGrow: 1,
+    backgroundColor: '#f2f2f7',
+    borderRadius: 16,
+    padding: 14,
+    gap: 2,
+  },
+  dot: { width: 10, height: 10, borderRadius: 5, marginBottom: 6 },
+  tileValue: { fontSize: 26, fontWeight: '700' },
+  tileLabel: { fontSize: 15, color: '#666' },
+  primary: {
+    backgroundColor: '#007aff',
+    borderRadius: 14,
+    paddingVertical: 14,
+    alignItems: 'center',
+    marginTop: 4,
+  },
+  primaryText: { color: '#fff', fontSize: 18, fontWeight: '600' },
+  primaryDetail: { color: 'rgba(255,255,255,0.8)', fontSize: 14, marginTop: 2 },
+  secondary: {
+    borderRadius: 14,
+    paddingVertical: 14,
+    alignItems: 'center',
+    borderWidth: 1.5,
+    borderColor: ACTION_COLORS.delete,
+  },
+  secondaryText: { color: ACTION_COLORS.delete, fontSize: 17, fontWeight: '600' },
+  pressed: { opacity: 0.6 },
+  section: {
+    marginTop: 12,
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#8e8e93',
+    textTransform: 'uppercase',
+  },
+  list: { backgroundColor: '#f2f2f7', borderRadius: 16, overflow: 'hidden' },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    gap: 8,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: '#c7c7cc',
+  },
+  rowLabel: { fontSize: 17, flex: 1 },
+  rowDetail: { fontSize: 15, color: '#8e8e93' },
+  chevron: { fontSize: 22, color: '#c7c7cc' },
+  link: { fontSize: 15, color: '#007aff', textAlign: 'center', marginTop: 8 },
 });

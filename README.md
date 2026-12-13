@@ -14,11 +14,13 @@ Built with **React Native**, **Expo** and **TypeScript**.
 
 ## Features
 
+- **Dashboard:** opens on your progress: how much is sorted, how many photos are kept, marked for deletion, skipped or not seen yet, and what's left per type. Tap any number to see those photos
 - **Swipe to sort:** right to keep, left to delete, up to skip, or use the buttons
 - **Clear feedback:** while you drag, the photo gets a tinted veil, a colored frame and a KEEP / DELETE / SKIP stamp, and the matching button lights up. Tapping a button plays the same animation
 - **Undo** for the last 100 choices, skips included
 - **Resume anytime:** choices are saved on the phone, so sorted items are skipped next time and skipped ones come back after the rest
 - **Photos, videos and screenshots:** videos play muted on the card
+- **Browse your choices:** grids of kept and skipped photos, where a tap marks one for deletion
 - **Filters:** by type and by month, with how many items are left to sort in each month
 - **Safe deletion:** nothing is deleted while swiping. The review screen shows everything marked, lets you keep anything you changed your mind about, then deletes the rest at once. iOS asks to confirm, and items stay in Recently Deleted for 30 days
 - **Private:** everything happens on the device. No accounts, no network calls
@@ -41,9 +43,10 @@ Built with **React Native**, **Expo** and **TypeScript**.
 src/
 ├── app/                 Screens (Expo Router)
 │   ├── _layout.tsx      Stack navigator and app-wide providers
-│   ├── index.tsx        Swipe screen
+│   ├── index.tsx        Dashboard with stats
+│   ├── swipe.tsx        Swipe screen
 │   ├── filters.tsx      Type and month filters
-│   └── review.tsx       Review grid and batch delete
+│   └── review.tsx       Grid of deleted, kept or skipped items, and batch delete
 ├── components/          SwipeCard, ActionBar, MediaView, ...
 ├── hooks/               useLibrary (permissions + loading), useMarks (persisted state)
 ├── lib/                 Pure logic: marks reducer, filters, library access
@@ -83,9 +86,9 @@ npx expo run:ios --device
 
 ## Tests
 
-- **Logic:** the marks reducer, queue order, filters, month grouping and media type detection
+- **Logic:** the marks reducer, queue order, dashboard stats, filters, month grouping and media type detection
 - **Hooks:** `useMarks` saving to and restoring from storage
-- **Components:** the action buttons, and the review screen's keep / delete flow, including when Photos doesn't delete everything and when the user cancels
+- **Components:** the action buttons, the dashboard's stats and links, and the review screen's keep / delete flow, including when Photos doesn't delete everything and when the user cancels
 
 ## License
 
