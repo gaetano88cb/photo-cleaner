@@ -1,7 +1,13 @@
-import { describe, expect, it } from '@jest/globals';
+import { afterEach, describe, expect, it, jest } from '@jest/globals';
+import { Image } from 'expo-image';
 import { MediaSubtype, MediaType, type AssetMetadata } from 'expo-media-library';
 
-import { thumbnailSource, toLibraryItem } from '../library';
+import {
+  clearImageDiskCache,
+  LIBRARY_IMAGE_CACHE,
+  thumbnailSource,
+  toLibraryItem,
+} from '../library';
 
 const meta = (overrides: Partial<AssetMetadata>): AssetMetadata => ({
   id: 'id',
@@ -44,5 +50,28 @@ describe('thumbnailSource', () => {
 
   it('adds the ph scheme to a bare local identifier', () => {
     expect(thumbnailSource('ABC-123/L0/001')).toEqual({ uri: 'ph://ABC-123/L0/001' });
+  });
+});
+
+describe('image cache', () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it('keeps library images in memory only, never on disk', () => {
+    expect(LIBRARY_IMAGE_CACHE).toBe('memory');
+  });
+
+  it('clears the disk cache', async () => {
+    const clear = jest.spyOn(Image, 'clearDiskCache').mockResolvedValue(true);
+    await clearImageDiskCache();
+    expect(clear).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not throw when clearing fails', async () => {
+    jest.spyOn(Image, 'clearDiskCache').mockRejectedValue(new Error('boom'));
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    await expect(clearImageDiskCache()).resolves.toBeUndefined();
+    expect(warn).toHaveBeenCalled();
   });
 });
