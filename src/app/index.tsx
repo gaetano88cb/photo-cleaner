@@ -1,17 +1,26 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { presentPermissionsPicker } from 'expo-media-library';
+import { LinearGradient } from 'expo-linear-gradient';
 import { router, type Href } from 'expo-router';
-import { useMemo } from 'react';
+import { useMemo, type ComponentProps } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { LibraryGate } from '@/components/LibraryGate';
-import { ACTION_COLORS } from '@/lib/actionColors';
+import { ProgressRing } from '@/components/ProgressRing';
 import { ALL_FILTER, kindLabel } from '@/lib/filters';
 import type { MediaKind } from '@/lib/library';
 import { summarizeLibrary } from '@/lib/stats';
 import { useLibraryContext } from '@/state/LibraryContext';
+import { COLORS, withAlpha } from '@/theme/colors';
+import { FONTS } from '@/theme/fonts';
 
-const UNSEEN_COLOR = '#d1d1d6';
-const KINDS: MediaKind[] = ['photo', 'video', 'screenshot'];
+type IconName = ComponentProps<typeof Ionicons>['name'];
+
+const KINDS: { kind: MediaKind; icon: IconName; color: string }[] = [
+  { kind: 'photo', icon: 'images', color: '#7c5cff' },
+  { kind: 'video', icon: 'videocam', color: '#ff8a00' },
+  { kind: 'screenshot', icon: 'phone-portrait', color: '#14a9c4' },
+];
 
 export default function DashboardRoute() {
   return (
@@ -26,6 +35,7 @@ function Dashboard() {
   const stats = useMemo(() => summarizeLibrary(items, state), [items, state]);
   const left = stats.unseen + stats.skipped;
   const percent = Math.floor(stats.progress * 100);
+  const done = stats.total > 0 && left === 0;
 
   const sortKind = (kind: MediaKind | 'all') => {
     setFilter({ ...ALL_FILTER, kind });
@@ -33,74 +43,126 @@ function Dashboard() {
   };
 
   return (
-    <ScrollView contentContainerStyle={styles.content}>
-      <View style={styles.card}>
-        <Text style={styles.percent} accessibilityRole="header">
-          {percent}% sorted
-        </Text>
-        <Text style={styles.muted}>
-          {stats.sorted.toLocaleString()} of {stats.total.toLocaleString()} photos and videos
-        </Text>
-        <ProgressBar
-          segments={[
-            { count: stats.keep, color: ACTION_COLORS.keep },
-            { count: stats.delete, color: ACTION_COLORS.delete },
-            { count: stats.skipped, color: ACTION_COLORS.skip },
-            { count: stats.unseen, color: UNSEEN_COLOR },
-          ]}
-          total={stats.total}
-        />
-      </View>
+    <ScrollView
+      style={styles.screen}
+      contentContainerStyle={styles.content}
+      contentInsetAdjustmentBehavior="automatic"
+    >
+      <LinearGradient
+        colors={[COLORS.heroFrom, COLORS.heroTo]}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+        style={styles.hero}
+      >
+        <View style={styles.heroTop}>
+          <ProgressRing
+            size={128}
+            strokeWidth={14}
+            total={stats.total}
+            trackColor={COLORS.heroTrack}
+            segments={[
+              { key: 'keep', count: stats.keep, color: COLORS.keep },
+              { key: 'delete', count: stats.delete, color: COLORS.delete },
+              { key: 'skip', count: stats.skipped, color: COLORS.skip },
+            ]}
+          >
+            <Text
+              style={styles.percent}
+              accessibilityRole="header"
+              accessibilityLabel={`${percent}% sorted`}
+            >
+              {percent}%
+            </Text>
+            <Text style={styles.percentCaption}>sorted</Text>
+          </ProgressRing>
+
+          <View style={styles.heroText}>
+            <Text style={styles.eyebrow}>YOUR LIBRARY</Text>
+            <Text style={styles.heroCount}>
+              {stats.sorted.toLocaleString()}
+              <Text style={styles.heroCountTotal}> / {stats.total.toLocaleString()}</Text>
+            </Text>
+            <Text style={styles.heroMuted}>photos and videos sorted</Text>
+            <View style={styles.legend}>
+              <LegendDot color={COLORS.keep} label="Kept" />
+              <LegendDot color={COLORS.delete} label="Delete" />
+              <LegendDot color={COLORS.skip} label="Skipped" />
+            </View>
+          </View>
+        </View>
+
+        <Pressable
+          style={({ pressed }) => [styles.primary, pressed && styles.pressed]}
+          onPress={() => sortKind('all')}
+          accessibilityRole="button"
+        >
+          <Ionicons
+            name={done ? 'sparkles' : 'play'}
+            size={18}
+            color={COLORS.heroFrom}
+            style={styles.primaryIcon}
+          />
+          <Text style={styles.primaryText}>
+            {done ? 'All sorted 🎉' : stats.sorted === 0 ? 'Start sorting' : 'Continue sorting'}
+          </Text>
+          {left > 0 && (
+            <View style={styles.pill}>
+              <Text style={styles.pillText}>{left.toLocaleString()} left</Text>
+            </View>
+          )}
+        </Pressable>
+      </LinearGradient>
 
       <View style={styles.tiles}>
         <StatTile
           label="Kept"
           value={stats.keep}
-          color={ACTION_COLORS.keep}
+          color={COLORS.keep}
+          icon="checkmark-circle"
           href="/review?show=keep"
         />
         <StatTile
           label="To delete"
           value={stats.delete}
-          color={ACTION_COLORS.delete}
+          color={COLORS.delete}
+          icon="trash"
           href="/review"
         />
         <StatTile
           label="Skipped"
           value={stats.skipped}
-          color={ACTION_COLORS.skip}
+          color={COLORS.skip}
+          icon="play-skip-forward"
           href="/review?show=skip"
         />
-        <StatTile label="Not seen yet" value={stats.unseen} color="#8e8e93" href="/swipe" />
+        <StatTile
+          label="Not seen yet"
+          value={stats.unseen}
+          color={COLORS.unseen}
+          icon="eye-off"
+          href="/swipe"
+        />
       </View>
-
-      <Pressable
-        style={({ pressed }) => [styles.primary, pressed && styles.pressed]}
-        onPress={() => sortKind('all')}
-        accessibilityRole="button"
-      >
-        <Text style={styles.primaryText}>
-          {left === 0 ? 'All sorted 🎉' : stats.sorted === 0 ? 'Start sorting' : 'Continue sorting'}
-        </Text>
-        {left > 0 && <Text style={styles.primaryDetail}>{left.toLocaleString()} left</Text>}
-      </Pressable>
 
       {stats.delete > 0 && (
         <Pressable
-          style={({ pressed }) => [styles.secondary, pressed && styles.pressed]}
+          style={({ pressed }) => [styles.delete, pressed && styles.pressed]}
           onPress={() => router.push('/review')}
           accessibilityRole="button"
         >
-          <Text style={styles.secondaryText}>
+          <Ionicons name="trash" size={18} color="#fff" />
+          <Text style={styles.deleteText}>
             Review and delete {stats.delete.toLocaleString()}{' '}
             {stats.delete === 1 ? 'item' : 'items'}
           </Text>
         </Pressable>
       )}
 
-      <Text style={styles.section}>By type</Text>
+      <Text style={styles.section} accessibilityRole="header">
+        By type
+      </Text>
       <View style={styles.list}>
-        {KINDS.filter((kind) => stats.byKind[kind].total > 0).map((kind) => {
+        {KINDS.filter(({ kind }) => stats.byKind[kind].total > 0).map(({ kind, icon, color }) => {
           const { total, left: kindLeft } = stats.byKind[kind];
           return (
             <Pressable
@@ -110,13 +172,28 @@ function Dashboard() {
               accessibilityRole="button"
               accessibilityHint={`Sort ${kindLabel(kind).toLowerCase()} only`}
             >
-              <Text style={styles.rowLabel}>{kindLabel(kind)}</Text>
-              <Text style={styles.rowDetail}>
-                {kindLeft === 0
-                  ? `All ${total.toLocaleString()} sorted`
-                  : `${kindLeft.toLocaleString()} left of ${total.toLocaleString()}`}
-              </Text>
-              <Text style={styles.chevron}>›</Text>
+              <View style={[styles.rowIcon, { backgroundColor: withAlpha(color, 0.14) }]}>
+                <Ionicons name={icon} size={20} color={color} />
+              </View>
+              <View style={styles.rowBody}>
+                <View style={styles.rowHeader}>
+                  <Text style={styles.rowLabel}>{kindLabel(kind)}</Text>
+                  <Text style={styles.rowDetail}>
+                    {kindLeft === 0
+                      ? `All ${total.toLocaleString()} sorted`
+                      : `${kindLeft.toLocaleString()} left of ${total.toLocaleString()}`}
+                  </Text>
+                </View>
+                <View style={styles.rowTrack}>
+                  <View
+                    style={[
+                      styles.rowFill,
+                      { backgroundColor: color, width: `${((total - kindLeft) / total) * 100}%` },
+                    ]}
+                  />
+                </View>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={COLORS.unseen} />
             </Pressable>
           );
         })}
@@ -131,23 +208,18 @@ function Dashboard() {
   );
 }
 
-/** Named `count`, not `value`: Reanimated's Babel plugin treats `x.value` in styles as a shared value. */
-type Segment = { count: number; color: string };
-
-function ProgressBar({ segments, total }: { segments: Segment[]; total: number }) {
+function LegendDot({ color, label }: { color: string; label: string }) {
   return (
-    <View style={styles.bar}>
-      {total > 0 &&
-        segments
-          .filter((s) => s.count > 0)
-          .map((s) => <View key={s.color} style={{ flex: s.count, backgroundColor: s.color }} />)}
+    <View style={styles.legendItem}>
+      <View style={[styles.legendDot, { backgroundColor: color }]} />
+      <Text style={styles.legendText}>{label}</Text>
     </View>
   );
 }
 
-type StatTileProps = { label: string; value: number; color: string; href: Href };
+type StatTileProps = { label: string; value: number; color: string; icon: IconName; href: Href };
 
-function StatTile({ label, value, color, href }: StatTileProps) {
+function StatTile({ label, value, color, icon, href }: StatTileProps) {
   return (
     <Pressable
       style={({ pressed }) => [styles.tile, pressed && styles.pressed]}
@@ -155,76 +227,129 @@ function StatTile({ label, value, color, href }: StatTileProps) {
       accessibilityRole="button"
       accessibilityLabel={`${label}: ${value.toLocaleString()}`}
     >
-      <View style={[styles.dot, { backgroundColor: color }]} />
+      <View style={[styles.tileIcon, { backgroundColor: withAlpha(color, 0.15) }]}>
+        <Ionicons name={icon} size={20} color={color} />
+      </View>
       <Text style={styles.tileValue}>{value.toLocaleString()}</Text>
       <Text style={styles.tileLabel}>{label}</Text>
+      <View style={[styles.tileAccent, { backgroundColor: color }]} />
     </Pressable>
   );
 }
 
+const CARD_SHADOW = '0px 6px 20px rgba(28, 23, 69, 0.07)';
+
 const styles = StyleSheet.create({
-  content: { padding: 16, gap: 12, paddingBottom: 40 },
-  card: { backgroundColor: '#f2f2f7', borderRadius: 16, padding: 16, gap: 6 },
-  percent: { fontSize: 34, fontWeight: '700' },
-  muted: { fontSize: 15, color: '#666' },
-  bar: {
-    flexDirection: 'row',
-    height: 12,
-    borderRadius: 6,
-    overflow: 'hidden',
-    backgroundColor: UNSEEN_COLOR,
-    marginTop: 8,
-    gap: 2,
+  screen: { backgroundColor: COLORS.background },
+  content: { padding: 16, gap: 14, paddingBottom: 48 },
+
+  hero: {
+    borderRadius: 28,
+    padding: 20,
+    gap: 20,
+    boxShadow: '0px 12px 28px rgba(75, 59, 196, 0.35)',
   },
+  heroTop: { flexDirection: 'row', alignItems: 'center', gap: 18 },
+  percent: { fontFamily: FONTS.display, fontSize: 34, color: COLORS.heroText, lineHeight: 38 },
+  percentCaption: { fontFamily: FONTS.bodySemiBold, fontSize: 13, color: COLORS.heroMuted },
+  heroText: { flex: 1, gap: 2 },
+  eyebrow: {
+    fontFamily: FONTS.bodyBold,
+    fontSize: 11,
+    letterSpacing: 1.4,
+    color: COLORS.heroMuted,
+    marginBottom: 4,
+  },
+  heroCount: { fontFamily: FONTS.display, fontSize: 30, color: COLORS.heroText },
+  heroCountTotal: { fontFamily: FONTS.displayBold, fontSize: 20, color: COLORS.heroMuted },
+  heroMuted: { fontFamily: FONTS.body, fontSize: 14, color: COLORS.heroMuted },
+  legend: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 10 },
+  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  legendDot: { width: 8, height: 8, borderRadius: 4 },
+  legendText: { fontFamily: FONTS.bodySemiBold, fontSize: 12, color: COLORS.heroText },
+
+  primary: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: COLORS.surface,
+    borderRadius: 18,
+    paddingVertical: 14,
+    paddingHorizontal: 18,
+  },
+  primaryIcon: { marginRight: 10 },
+  primaryText: { flex: 1, fontFamily: FONTS.bodyBold, fontSize: 17, color: COLORS.heroFrom },
+  pill: {
+    backgroundColor: withAlpha(COLORS.heroTo, 0.12),
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  pillText: { fontFamily: FONTS.bodyBold, fontSize: 13, color: COLORS.heroTo },
+  pressed: { opacity: 0.75, transform: [{ scale: 0.98 }] },
+
   tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   tile: {
     flexBasis: '47%',
     flexGrow: 1,
-    backgroundColor: '#f2f2f7',
-    borderRadius: 16,
-    padding: 14,
-    gap: 2,
+    backgroundColor: COLORS.surface,
+    borderRadius: 22,
+    padding: 16,
+    paddingTop: 20,
+    overflow: 'hidden',
+    boxShadow: CARD_SHADOW,
   },
-  dot: { width: 10, height: 10, borderRadius: 5, marginBottom: 6 },
-  tileValue: { fontSize: 26, fontWeight: '700' },
-  tileLabel: { fontSize: 15, color: '#666' },
-  primary: {
-    backgroundColor: '#007aff',
-    borderRadius: 14,
-    paddingVertical: 14,
+  tileIcon: {
+    position: 'absolute',
+    top: 14,
+    right: 14,
+    width: 36,
+    height: 36,
+    borderRadius: 12,
     alignItems: 'center',
-    marginTop: 4,
+    justifyContent: 'center',
   },
-  primaryText: { color: '#fff', fontSize: 18, fontWeight: '600' },
-  primaryDetail: { color: 'rgba(255,255,255,0.8)', fontSize: 14, marginTop: 2 },
-  secondary: {
-    borderRadius: 14,
-    paddingVertical: 14,
-    alignItems: 'center',
-    borderWidth: 1.5,
-    borderColor: ACTION_COLORS.delete,
-  },
-  secondaryText: { color: ACTION_COLORS.delete, fontSize: 17, fontWeight: '600' },
-  pressed: { opacity: 0.6 },
-  section: {
-    marginTop: 12,
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#8e8e93',
-    textTransform: 'uppercase',
-  },
-  list: { backgroundColor: '#f2f2f7', borderRadius: 16, overflow: 'hidden' },
-  row: {
+  tileValue: { fontFamily: FONTS.display, fontSize: 30, color: COLORS.text },
+  tileLabel: { fontFamily: FONTS.bodySemiBold, fontSize: 14, color: COLORS.textMuted },
+  tileAccent: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 4, opacity: 0.85 },
+
+  delete: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 14,
+    justifyContent: 'center',
     gap: 8,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#c7c7cc',
+    backgroundColor: COLORS.delete,
+    borderRadius: 18,
+    paddingVertical: 15,
+    boxShadow: `0px 8px 20px ${withAlpha(COLORS.delete, 0.3)}`,
   },
-  rowLabel: { fontSize: 17, flex: 1 },
-  rowDetail: { fontSize: 15, color: '#8e8e93' },
-  chevron: { fontSize: 22, color: '#c7c7cc' },
-  link: { fontSize: 15, color: '#007aff', textAlign: 'center', marginTop: 8 },
+  deleteText: { fontFamily: FONTS.bodyBold, fontSize: 16, color: '#fff' },
+
+  section: { fontFamily: FONTS.displayBold, fontSize: 22, color: COLORS.text, marginTop: 10 },
+  list: {
+    backgroundColor: COLORS.surface,
+    borderRadius: 22,
+    paddingVertical: 4,
+    boxShadow: CARD_SHADOW,
+  },
+  row: { flexDirection: 'row', alignItems: 'center', padding: 14, gap: 12 },
+  rowIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  rowBody: { flex: 1, gap: 8 },
+  rowHeader: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },
+  rowLabel: { fontFamily: FONTS.bodyBold, fontSize: 16, color: COLORS.text },
+  rowDetail: { fontFamily: FONTS.body, fontSize: 13, color: COLORS.textMuted },
+  rowTrack: { height: 6, borderRadius: 3, backgroundColor: COLORS.track, overflow: 'hidden' },
+  rowFill: { height: 6, borderRadius: 3 },
+  link: {
+    fontFamily: FONTS.bodySemiBold,
+    fontSize: 15,
+    color: COLORS.heroTo,
+    textAlign: 'center',
+    marginTop: 8,
+  },
 });
