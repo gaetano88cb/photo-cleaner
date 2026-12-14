@@ -38,26 +38,44 @@ Built with **React Native**, **Expo** and **TypeScript**.
 | Storage       | AsyncStorage                                                                                                      |
 | Quality       | ESLint (`eslint-config-expo`, React Compiler rules), Prettier, Jest, React Native Testing Library, GitHub Actions |
 
-## How it works
+## Architecture
+
+The app is split in two layers, so the sorting logic can be reused by other apps (a Mac version is being explored) and tested without a phone.
+
+```
+src/app, src/components,     React Native UI: screens, gestures, React state
+src/hooks, src/state
+      │
+      ├──► src/core          Plain TypeScript: every sorting rule, and the ports it needs
+      │       ▲
+      │       │ implements
+      └──► src/platform      Expo adapters: expo-media-library, AsyncStorage
+```
+
+- **`src/core`** holds every rule about sorting a library: keep / delete / skip / undo (`marksReducer`), the order photos are shown in, filters by type and month, dashboard stats, saving marks, and checking which items a delete really removed. It is plain TypeScript with no React, React Native or Expo import. Its public API is `src/core/index.ts`.
+- **Ports** (`src/core/ports.ts`) are the two things the core needs from a platform: a `PhotoLibrary` (load items, request a delete, check an item exists) and a `KeyValueStore`. The core receives them as arguments, so it never knows which phone, OS or storage it runs on.
+- **`src/platform`** implements the ports for the iPhone app with `expo-media-library` and AsyncStorage, and wires them together in `src/platform/index.ts`. A Mac app would replace only this folder and the UI.
+- **The boundary is enforced, not just a convention.** An ESLint rule fails the build if anything in `src/core` imports a package or app code, or if app code reaches into core files instead of its public API. `npm run typecheck:core` type checks the core on its own with only the standard ES2022 library, so even a stray `console`, `process` or `document` is an error.
+- **Tests use fakes, not mocks.** `src/core/testing/fakes.ts` has in-memory versions of both ports, so the core is tested end to end (for example a delete where Photos keeps some items, or the user cancels) without any native module.
+
+**Why a folder and not a separate package?** A workspace package (`packages/core`) would give the same separation, but also its own `package.json`, build step and Metro workspace setup, for a single consumer. A folder with an enforced boundary shows the same design with none of that overhead, and moving it into a package later is a mechanical change once a second app exists.
+
+### Inside the iPhone app
+
+- **The swipe runs on the UI thread.** The card's position lives in Reanimated shared values updated by the pan gesture. The card also writes how close each action is (0 to 1) into shared values the buttons read, so the frame, veil, stamp and buttons stay in sync without React re-renders.
+- **Loading is cheap.** The library is read once with `Query.exeForMetadata()`, which returns ids, dates, media types and subtypes without touching files. Images are drawn by `expo-image` straight from Photos at the size they're shown.
+- **Deletion is verified.** Photos can accept a delete request and still keep some items. After deleting, the core checks which items are really gone and only clears those. Anything left stays marked, and the user sees a message.
 
 ```
 src/
-├── app/                 Screens (Expo Router)
-│   ├── _layout.tsx      Stack navigator and app-wide providers
-│   ├── index.tsx        Dashboard with stats
-│   ├── swipe.tsx        Swipe screen
-│   ├── filters.tsx      Type and month filters
-│   └── review.tsx       Grid of deleted, kept or skipped items, and batch delete
+├── core/                Platform-free logic (see above), with its tests
+├── platform/            Expo implementations of the core's ports
+├── app/                 Screens (Expo Router): dashboard, swipe, filters, review
 ├── components/          SwipeCard, ActionBar, MediaView, ...
-├── hooks/               useLibrary (permissions + loading), useMarks (persisted state)
-├── lib/                 Pure logic: marks reducer, filters, library access
-└── state/               LibraryContext shared by all screens
+├── hooks/               useLibrary (permissions + loading), useMarks (reducer + saving)
+├── state/               LibraryContext shared by all screens
+└── theme/               Colors and fonts
 ```
-
-- **State is a reducer.** Keep, delete, skip, undo and cleanup after deletion are actions on one `marksReducer` in `src/lib/marks.ts`. It has no React or native dependencies, so it is fully unit tested. The order photos are shown in is derived from it (`queueIds`): unsorted items in library order, then skipped ones.
-- **The swipe runs on the UI thread.** The card's position lives in Reanimated shared values updated by the pan gesture. The card also writes how close each action is (0 to 1) into shared values the buttons read, so the frame, veil, stamp and buttons stay in sync without React re-renders.
-- **Loading is cheap.** The library is read once with `Query.exeForMetadata()`, which returns ids, dates, media types and subtypes without touching files. Images are drawn by `expo-image` straight from Photos at the size they're shown.
-- **Deletion is verified.** Photos can accept a delete request and still keep some items. After deleting, the app checks which items are really gone and only clears those. Anything left stays marked, and the user sees a message.
 
 ## Getting started
 
@@ -91,18 +109,19 @@ Or open `ios/PhotoCleaner.xcworkspace` in Xcode and run on "My Mac (Mac Catalyst
 
 ## Scripts
 
-| Command             | What it does                             |
-| ------------------- | ---------------------------------------- |
-| `npm start`         | Start the Expo dev server                |
-| `npm test`          | Run the tests                            |
-| `npm run typecheck` | Type check with `tsc`                    |
-| `npm run lint`      | Lint with ESLint                         |
-| `npm run format`    | Format all files with Prettier           |
-| `npm run check`     | Type check, lint, format check and tests |
+| Command             | What it does                               |
+| ------------------- | ------------------------------------------ |
+| `npm start`         | Start the Expo dev server                  |
+| `npm test`          | Run the tests                              |
+| `npm run typecheck` | Type check the app and the core on its own |
+| `npm run lint`      | Lint with ESLint                           |
+| `npm run format`    | Format all files with Prettier             |
+| `npm run check`     | Type check, lint, format check and tests   |
 
 ## Tests
 
-- **Logic:** the marks reducer, queue order, dashboard stats, filters, month grouping and media type detection
+- **Core:** the marks reducer, queue order, dashboard stats, filters, month grouping, saving marks and verified deletion, all against in-memory fakes
+- **Platform:** media type detection from `expo-media-library` metadata and the image cache settings
 - **Hooks:** `useMarks` saving to and restoring from storage
 - **Components:** the action buttons, the dashboard's stats and links, and the review screen's keep / delete flow, including when Photos doesn't delete everything and when the user cancels
 

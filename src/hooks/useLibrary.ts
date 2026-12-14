@@ -1,7 +1,8 @@
 import { usePermissions } from 'expo-media-library';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
-import { loadLibrary, type LibraryItem } from '@/lib/library';
+import type { LibraryItem } from '@/core';
+import { photoLibrary } from '@/platform';
 
 type LibraryState =
   | { status: 'loading' }
@@ -27,7 +28,8 @@ export function useLibrary() {
   useEffect(() => {
     if (!granted) return;
     let cancelled = false;
-    loadLibrary()
+    photoLibrary
+      .loadItems()
       .then((items) => {
         if (!cancelled) setLibrary({ status: 'ready', items });
       })

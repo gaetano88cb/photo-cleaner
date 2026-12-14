@@ -2,8 +2,7 @@ import { createContext, useCallback, useContext, useMemo, useState, type ReactNo
 
 import { useLibrary } from '@/hooks/useLibrary';
 import { useMarks } from '@/hooks/useMarks';
-import { ALL_FILTER, type Filter } from '@/lib/filters';
-import type { LibraryItem } from '@/lib/library';
+import { ALL_FILTER, type Filter, type LibraryItem } from '@/core';
 
 type LibraryContextValue = ReturnType<typeof useLibrary> &
   ReturnType<typeof useMarks> & {

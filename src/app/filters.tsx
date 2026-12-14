@@ -9,7 +9,7 @@ import {
   summarizeMonths,
   type Filter,
   type KindFilter,
-} from '@/lib/filters';
+} from '@/core';
 import { useLibraryContext } from '@/state/LibraryContext';
 
 const KINDS: KindFilter[] = ['all', 'photo', 'video', 'screenshot'];

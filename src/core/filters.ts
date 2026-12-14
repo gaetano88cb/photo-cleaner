@@ -1,4 +1,4 @@
-import type { LibraryItem, MediaKind } from './library';
+import type { LibraryItem, MediaKind } from './media';
 
 export type KindFilter = 'all' | MediaKind;
 

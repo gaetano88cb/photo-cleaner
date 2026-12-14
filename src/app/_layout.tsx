@@ -4,7 +4,7 @@ import { useEffect } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
-import { clearImageDiskCache } from '@/lib/library';
+import { clearImageDiskCache } from '@/platform';
 import { LibraryProvider } from '@/state/LibraryContext';
 import { COLORS } from '@/theme/colors';
 import { FONT_ASSETS, FONTS } from '@/theme/fonts';

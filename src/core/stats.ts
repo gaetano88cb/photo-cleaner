@@ -1,4 +1,4 @@
-import type { LibraryItem, MediaKind } from './library';
+import type { LibraryItem, MediaKind } from './media';
 import type { MarksState } from './marks';
 
 export type KindStats = { total: number; left: number };

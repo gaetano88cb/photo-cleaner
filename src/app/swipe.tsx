@@ -16,9 +16,15 @@ import {
   type ActionProgress,
   type SwipeCardHandle,
 } from '@/components/SwipeCard';
-import { ACTION_COLORS } from '@/lib/actionColors';
-import { applyFilter, describeFilter } from '@/lib/filters';
-import { countMarks, idsMarkedForDeletion, queueIds, type SwipeAction } from '@/lib/marks';
+import {
+  applyFilter,
+  countMarks,
+  describeFilter,
+  idsMarkedForDeletion,
+  queueIds,
+  type SwipeAction,
+} from '@/core';
+import { ACTION_COLORS } from '@/theme/actionColors';
 import { useLibraryContext } from '@/state/LibraryContext';
 
 export default function SwipeRoute() {

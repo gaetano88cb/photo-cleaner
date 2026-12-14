@@ -3,8 +3,8 @@ import { useVideoPlayer, VideoView } from 'expo-video';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { useMediaUri } from '@/hooks/useMediaUri';
-import { formatDuration } from '@/lib/filters';
-import { LIBRARY_IMAGE_CACHE, thumbnailSource, type LibraryItem } from '@/lib/library';
+import { formatDuration, type LibraryItem } from '@/core';
+import { LIBRARY_IMAGE_CACHE, thumbnailSource } from '@/platform';
 
 type Props = {
   item: LibraryItem;

@@ -1,4 +1,4 @@
-import { ACTION_COLORS } from '@/lib/actionColors';
+import { ACTION_COLORS } from './actionColors';
 
 /** Colors for the dashboard. Keep, delete and skip reuse the swipe screen's colors. */
 export const COLORS = {

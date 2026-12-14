@@ -1,4 +1,4 @@
-import type { SwipeAction } from './marks';
+import type { SwipeAction } from '@/core';
 
 export const ACTION_COLORS: Record<SwipeAction, string> = {
   keep: '#34c759',

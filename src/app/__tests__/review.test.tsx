@@ -2,24 +2,31 @@ import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { createContext, useState } from 'react';
 
-import type { DeleteResult, LibraryItem } from '@/lib/library';
 import {
   initialMarksState,
   marksReducer,
   type Decision,
+  type LibraryItem,
   type MarksAction,
   type MarksState,
-} from '@/lib/marks';
+} from '@/core';
 
-const mockDeleteAssets = jest.fn<(ids: readonly string[]) => Promise<DeleteResult>>();
+// A fake photo library behind the core's PhotoLibrary port. Ids in mockStillThere survive a
+// delete request, like items Photos refuses to remove.
+const mockRequestDelete = jest.fn<(ids: readonly string[]) => Promise<void>>();
+let mockStillThere = new Set<string>();
 const mockBack = jest.fn();
 const mockPush = jest.fn();
 let mockParams: { show?: string; kind?: string } = {};
 const mockAfterDelete = jest.fn();
 const mockLibraryContext = createContext<object>({});
 
-jest.mock('@/lib/library', () => ({
-  deleteAssets: (ids: readonly string[]) => mockDeleteAssets(ids),
+jest.mock('@/platform', () => ({
+  photoLibrary: {
+    requestDelete: (ids: readonly string[]) => mockRequestDelete(ids),
+    exists: async (id: string) => mockStillThere.has(id),
+  },
+  LIBRARY_IMAGE_CACHE: 'memory',
   thumbnailSource: (id: string) => ({ uri: id }),
 }));
 jest.mock('expo-router', () => ({
@@ -74,7 +81,9 @@ const marked = (...ids: string[]) =>
 
 describe('ReviewScreen', () => {
   beforeEach(() => {
-    mockDeleteAssets.mockReset();
+    mockRequestDelete.mockReset();
+    mockRequestDelete.mockResolvedValue(undefined);
+    mockStillThere = new Set();
     mockBack.mockReset();
     mockAfterDelete.mockReset();
     mockPush.mockReset();
@@ -87,7 +96,6 @@ describe('ReviewScreen', () => {
   });
 
   it('lets the user keep an item before deleting the rest', async () => {
-    mockDeleteAssets.mockResolvedValue({ deleted: ['a'], remaining: [] });
     await render(<Harness initial={marked('a', 'b')} />);
     expect(screen.getByText('Delete 2 items')).toBeOnTheScreen();
 
@@ -97,12 +105,12 @@ describe('ReviewScreen', () => {
 
     await fireEvent.press(screen.getByText('Delete 1 item'));
     await waitFor(() => expect(mockBack).toHaveBeenCalled());
-    expect(mockDeleteAssets).toHaveBeenCalledWith(['a']);
+    expect(mockRequestDelete).toHaveBeenCalledWith(['a']);
     expect(mockAfterDelete).toHaveBeenCalledWith(['a']);
   });
 
   it('keeps items marked and explains when Photos does not delete them', async () => {
-    mockDeleteAssets.mockResolvedValue({ deleted: ['a'], remaining: ['b'] });
+    mockStillThere = new Set(['b']);
     await render(<Harness initial={marked('a', 'b')} />);
 
     await fireEvent.press(screen.getByText('Delete 2 items'));
@@ -117,7 +125,7 @@ describe('ReviewScreen', () => {
   });
 
   it('shows no error when the user cancels the iOS confirmation', async () => {
-    mockDeleteAssets.mockRejectedValue(
+    mockRequestDelete.mockRejectedValue(
       new Error('The operation was cancelled (PHPhotosErrorDomain 3072)'),
     );
     await render(<Harness initial={marked('a')} />);

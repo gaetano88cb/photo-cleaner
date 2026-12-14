@@ -7,9 +7,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { LibraryGate } from '@/components/LibraryGate';
 import { ProgressRing } from '@/components/ProgressRing';
-import { ALL_FILTER, kindLabel } from '@/lib/filters';
-import type { MediaKind } from '@/lib/library';
-import { summarizeLibrary } from '@/lib/stats';
+import { ALL_FILTER, kindLabel, summarizeLibrary, type MediaKind } from '@/core';
 import { useLibraryContext } from '@/state/LibraryContext';
 import { COLORS, withAlpha } from '@/theme/colors';
 import { FONTS } from '@/theme/fonts';

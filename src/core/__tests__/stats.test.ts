@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 
-import type { LibraryItem, MediaKind } from '../library';
+import type { LibraryItem, MediaKind } from '../media';
 import { initialMarksState, marksReducer, type MarksAction } from '../marks';
 import { idsInGroup, parseMarkedGroup, summarizeLibrary } from '../stats';
 
