@@ -47,6 +47,8 @@
     "start": "expo start",
     "ios": "expo run:ios",
     "android": "expo run:android",
+    "build:ios": "./scripts/build-ios.sh",
+    "build:mac": "./scripts/build-mac.sh",
     "web": "expo start --web",
     "lint": "expo lint",
     "format": "prettier --write .",
