@@ -10,6 +10,11 @@ export type Filter = {
 
 export const ALL_FILTER: Filter = { kind: 'all', month: null };
 
+/** Reads a media type from a route parameter. Anything else gives null. */
+export function parseMediaKind(value: unknown): MediaKind | null {
+  return value === 'photo' || value === 'video' || value === 'screenshot' ? value : null;
+}
+
 /** Groups items by local calendar month, e.g. `2026-03`. Undated items get `unknown`. */
 export function monthKey(creationTime: number | null): string {
   if (creationTime === null) return 'unknown';

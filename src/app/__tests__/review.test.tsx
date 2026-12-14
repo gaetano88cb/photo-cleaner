@@ -3,12 +3,18 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react-nativ
 import { createContext, useState } from 'react';
 
 import type { DeleteResult, LibraryItem } from '@/lib/library';
-import { initialMarksState, marksReducer, type Decision, type MarksState } from '@/lib/marks';
+import {
+  initialMarksState,
+  marksReducer,
+  type Decision,
+  type MarksAction,
+  type MarksState,
+} from '@/lib/marks';
 
 const mockDeleteAssets = jest.fn<(ids: readonly string[]) => Promise<DeleteResult>>();
 const mockBack = jest.fn();
-const mockReplace = jest.fn();
-let mockParams: { show?: string } = {};
+const mockPush = jest.fn();
+let mockParams: { show?: string; kind?: string } = {};
 const mockAfterDelete = jest.fn();
 const mockLibraryContext = createContext<object>({});
 
@@ -17,7 +23,7 @@ jest.mock('@/lib/library', () => ({
   thumbnailSource: (id: string) => ({ uri: id }),
 }));
 jest.mock('expo-router', () => ({
-  router: { back: () => mockBack(), replace: (href: string) => mockReplace(href) },
+  router: { back: () => mockBack(), push: (href: string) => mockPush(href) },
   Stack: { Screen: () => null },
   useLocalSearchParams: () => mockParams,
 }));
@@ -30,12 +36,15 @@ jest.mock('@/state/LibraryContext', () => ({
 // eslint-disable-next-line import/first
 import ReviewScreen from '../review';
 
-const items: LibraryItem[] = ['a', 'b', 'c'].map((id) => ({
-  id,
-  kind: 'photo',
-  creationTime: null,
-  duration: null,
-}));
+const items: LibraryItem[] = [
+  ...['a', 'b', 'c'].map((id): LibraryItem => ({
+    id,
+    kind: 'photo',
+    creationTime: null,
+    duration: null,
+  })),
+  { id: 'v', kind: 'video', creationTime: null, duration: 12 },
+];
 
 /** Renders the screen with real marks state, so taps update what the screen shows. */
 function Harness({ initial }: { initial: MarksState }) {
@@ -55,6 +64,8 @@ function Harness({ initial }: { initial: MarksState }) {
   );
 }
 
+const apply = (...actions: MarksAction[]) => actions.reduce(marksReducer, initialMarksState);
+
 const marked = (...ids: string[]) =>
   ids.reduce(
     (s, id) => marksReducer(s, { type: 'decide', id, decision: 'delete' }),
@@ -66,7 +77,7 @@ describe('ReviewScreen', () => {
     mockDeleteAssets.mockReset();
     mockBack.mockReset();
     mockAfterDelete.mockReset();
-    mockReplace.mockReset();
+    mockPush.mockReset();
     mockParams = {};
   });
 
@@ -132,7 +143,7 @@ describe('ReviewScreen', () => {
 
     await fireEvent.press(tiles[0]);
     await fireEvent.press(screen.getByText('1 marked for deletion · Review'));
-    expect(mockReplace).toHaveBeenCalledWith('/review');
+    expect(mockPush).toHaveBeenCalledWith('/review');
   });
 
   it('lists skipped items that have no decision yet', async () => {
@@ -151,6 +162,26 @@ describe('ReviewScreen', () => {
     expect(
       screen.getByRole('button', { name: 'Marked for deletion. Tap to keep' }),
     ).toBeOnTheScreen();
+  });
+
+  it('lists every item of a type with its choice, and lets the user change it', async () => {
+    mockParams = { kind: 'photo' };
+    const initial = apply(
+      { type: 'decide', id: 'a', decision: 'keep' },
+      { type: 'decide', id: 'b', decision: 'delete' },
+      { type: 'decide', id: 'c', decision: 'keep' },
+      { type: 'decide', id: 'v', decision: 'keep' },
+    );
+    await render(<Harness initial={initial} />);
+
+    expect(screen.getAllByRole('button', { name: 'Kept. Tap to delete' })).toHaveLength(2);
+    const deleted = screen.getByRole('button', { name: 'Marked for deletion. Tap to keep' });
+    expect(screen.queryByText(/^Delete/)).toBeNull();
+    expect(screen.getByText('1 marked for deletion · Review')).toBeOnTheScreen();
+
+    await fireEvent.press(deleted);
+    expect(screen.getAllByRole('button', { name: 'Kept. Tap to delete' })).toHaveLength(3);
+    expect(screen.queryByText(/marked for deletion · Review/)).toBeNull();
   });
 
   it('shows an empty state for each group', async () => {
