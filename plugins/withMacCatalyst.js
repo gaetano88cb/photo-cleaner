@@ -60,18 +60,20 @@ function withSourceBuilds(config) {
   });
 }
 
-// Same macOS deployment target as the app's own Xcode project. CocoaPods
-// leaves pods at 10.15, which current Xcode refuses.
-const MACOS_DEPLOYMENT_TARGET = '13.4';
-
+// For Catalyst, Xcode derives each target's macOS version from its iOS
+// deployment target. React Native pods declare iOS 15.1, which Xcode 27 maps
+// to macOS 10.15 and then rejects (minimum 12.0). Raising every pod to the
+// app's own iOS target (16.4) fixes it, and changes nothing for the iPhone
+// build, which already requires 16.4.
 const POD_SNIPPET = `    # Mac Catalyst: let every pod build for the Mac destination too.
-    installer.pods_project.build_configurations.each do |build_config|
-      build_config.build_settings['MACOSX_DEPLOYMENT_TARGET'] = '${MACOS_DEPLOYMENT_TARGET}'
-    end
+    catalyst_ios_target = podfile_properties['ios.deploymentTarget'] || '16.4'
     installer.pods_project.targets.each do |target|
       target.build_configurations.each do |build_config|
         build_config.build_settings['SUPPORTS_MACCATALYST'] = 'YES'
-        build_config.build_settings['MACOSX_DEPLOYMENT_TARGET'] = '${MACOS_DEPLOYMENT_TARGET}'
+        current = build_config.build_settings['IPHONEOS_DEPLOYMENT_TARGET']
+        if current.nil? || !Gem::Version.correct?(current) || Gem::Version.new(current) < Gem::Version.new(catalyst_ios_target)
+          build_config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = catalyst_ios_target
+        end
       end
     end`;
 
