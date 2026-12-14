@@ -204,7 +204,7 @@ function MarkedSummary({
     <View style={styles.footer}>
       <Pressable
         style={styles.outlineButton}
-        onPress={() => router.replace('/review')}
+        onPress={() => router.push('/review')}
         accessibilityRole="button"
       >
         <Text style={styles.outlineText}>

@@ -13,7 +13,7 @@ import {
 
 const mockDeleteAssets = jest.fn<(ids: readonly string[]) => Promise<DeleteResult>>();
 const mockBack = jest.fn();
-const mockReplace = jest.fn();
+const mockPush = jest.fn();
 let mockParams: { show?: string; kind?: string } = {};
 const mockAfterDelete = jest.fn();
 const mockLibraryContext = createContext<object>({});
@@ -23,7 +23,7 @@ jest.mock('@/lib/library', () => ({
   thumbnailSource: (id: string) => ({ uri: id }),
 }));
 jest.mock('expo-router', () => ({
-  router: { back: () => mockBack(), replace: (href: string) => mockReplace(href) },
+  router: { back: () => mockBack(), push: (href: string) => mockPush(href) },
   Stack: { Screen: () => null },
   useLocalSearchParams: () => mockParams,
 }));
@@ -77,7 +77,7 @@ describe('ReviewScreen', () => {
     mockDeleteAssets.mockReset();
     mockBack.mockReset();
     mockAfterDelete.mockReset();
-    mockReplace.mockReset();
+    mockPush.mockReset();
     mockParams = {};
   });
 
@@ -143,7 +143,7 @@ describe('ReviewScreen', () => {
 
     await fireEvent.press(tiles[0]);
     await fireEvent.press(screen.getByText('1 marked for deletion · Review'));
-    expect(mockReplace).toHaveBeenCalledWith('/review');
+    expect(mockPush).toHaveBeenCalledWith('/review');
   });
 
   it('lists skipped items that have no decision yet', async () => {
