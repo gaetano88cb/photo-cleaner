@@ -73,6 +73,21 @@ Scan the QR code with the iPhone camera. To install it as a standalone app with 
 npx expo run:ios --device
 ```
 
+### Mac (experimental)
+
+The same project can build as a Mac Catalyst app. A config plugin (`plugins/withMacCatalyst.js`) turns it on only when asked, so the iPhone build is unchanged:
+
+```bash
+MAC_CATALYST=1 npx expo prebuild -p ios --clean
+xcodebuild -workspace ios/PhotoCleaner.xcworkspace -scheme PhotoCleaner \
+  -configuration Debug -destination 'platform=macOS,variant=Mac Catalyst' \
+  -derivedDataPath ios/build build
+npx expo start   # keep running, then in another terminal:
+open ios/build/Build/Products/Debug-maccatalyst/PhotoCleaner.app
+```
+
+Or open `ios/PhotoCleaner.xcworkspace` in Xcode and run on "My Mac (Mac Catalyst)". The app is signed ad-hoc, so no Apple developer account is needed.
+
 ## Scripts
 
 | Command             | What it does                             |
