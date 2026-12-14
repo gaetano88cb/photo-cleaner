@@ -13,10 +13,8 @@ import Animated, {
 } from 'react-native-reanimated';
 import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets';
 
-import { ACTION_COLORS } from '@/lib/actionColors';
-import type { SwipeAction } from '@/lib/marks';
-
-import type { LibraryItem } from '@/lib/library';
+import type { LibraryItem, SwipeAction } from '@/core';
+import { ACTION_COLORS } from '@/theme/actionColors';
 
 import { MediaView } from './MediaView';
 

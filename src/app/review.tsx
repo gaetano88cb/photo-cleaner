@@ -12,18 +12,22 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { ACTION_COLORS } from '@/lib/actionColors';
-import { formatDuration, kindLabel, parseMediaKind } from '@/lib/filters';
 import {
-  deleteAssets,
-  LIBRARY_IMAGE_CACHE,
-  thumbnailSource,
+  deleteAndVerify,
+  formatDuration,
+  idsInGroup,
+  isDeleteCancelled,
+  kindLabel,
+  parseMarkedGroup,
+  parseMediaKind,
+  type Decision,
   type LibraryItem,
+  type MarkedGroup,
   type MediaKind,
-} from '@/lib/library';
-import type { Decision } from '@/lib/marks';
-import { idsInGroup, parseMarkedGroup, type MarkedGroup } from '@/lib/stats';
+} from '@/core';
+import { LIBRARY_IMAGE_CACHE, photoLibrary, thumbnailSource } from '@/platform';
 import { useLibraryContext } from '@/state/LibraryContext';
+import { ACTION_COLORS } from '@/theme/actionColors';
 
 const COLUMNS = 3;
 const GAP = 2;
@@ -104,7 +108,7 @@ export default function ReviewScreen() {
     setError(null);
     setDeleting(true);
     try {
-      const { deleted, remaining } = await deleteAssets(toDelete);
+      const { deleted, remaining } = await deleteAndVerify(photoLibrary, toDelete);
       if (deleted.length > 0) afterDelete(deleted);
       if (remaining.length === 0) {
         router.back();
@@ -116,8 +120,7 @@ export default function ReviewScreen() {
       }
     } catch (e) {
       // iOS rejects when the user taps "Don't Allow" in its confirmation. That needs no message.
-      const message = e instanceof Error ? e.message : String(e);
-      if (!/cancel|denied|3072/i.test(message)) setError(message);
+      if (!isDeleteCancelled(e)) setError(e instanceof Error ? e.message : String(e));
     } finally {
       setDeleting(false);
     }

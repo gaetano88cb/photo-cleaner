@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-import { getMediaUri } from '@/lib/library';
+import { getMediaUri } from '@/platform';
 
 /** Resolves the file URI for a library item, or null while it loads. */
 export function useMediaUri(id: string | undefined) {

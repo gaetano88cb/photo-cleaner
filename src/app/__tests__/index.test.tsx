@@ -2,8 +2,13 @@ import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { createContext } from 'react';
 
-import type { LibraryItem } from '@/lib/library';
-import { initialMarksState, marksReducer, type MarksAction, type MarksState } from '@/lib/marks';
+import {
+  initialMarksState,
+  marksReducer,
+  type LibraryItem,
+  type MarksAction,
+  type MarksState,
+} from '@/core';
 
 const mockPush = jest.fn();
 const mockSetFilter = jest.fn();

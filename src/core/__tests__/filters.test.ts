@@ -9,7 +9,7 @@ import {
   monthKey,
   summarizeMonths,
 } from '../filters';
-import type { LibraryItem } from '../library';
+import type { LibraryItem } from '../media';
 
 const at = (y: number, m: number, d = 15) => new Date(y, m - 1, d, 12).getTime();
 

@@ -1,0 +1,17 @@
+{
+  // Type checks the core on its own, as plain TypeScript: no React Native, DOM or Node types.
+  // Anything that only exists on one platform fails here. Run with `npm run typecheck:core`.
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "types": [],
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "isolatedModules": true,
+    "verbatimModuleSyntax": true
+  },
+  "include": ["**/*.ts"]
+}

@@ -6,8 +6,8 @@ import Animated, {
   type SharedValue,
 } from 'react-native-reanimated';
 
-import { ACTION_COLORS } from '@/lib/actionColors';
-import type { SwipeAction } from '@/lib/marks';
+import type { SwipeAction } from '@/core';
+import { ACTION_COLORS } from '@/theme/actionColors';
 
 import type { ActionProgress } from './SwipeCard';
 

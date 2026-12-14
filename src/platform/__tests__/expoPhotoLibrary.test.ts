@@ -7,7 +7,7 @@ import {
   LIBRARY_IMAGE_CACHE,
   thumbnailSource,
   toLibraryItem,
-} from '../library';
+} from '../expoPhotoLibrary';
 
 const meta = (overrides: Partial<AssetMetadata>): AssetMetadata => ({
   id: 'id',

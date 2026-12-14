@@ -1,17 +1,21 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 
-import { initialMarksState, marksReducer, type Decision } from '@/lib/marks';
-import { loadMarks, saveMarks } from '@/lib/storage';
+import { initialMarksState, marksReducer, type Decision, type MarksRepository } from '@/core';
+import { marksRepository } from '@/platform';
 
-/** Keep/delete decisions and skips, saved on the device so sorting can resume later. */
-export function useMarks() {
+/**
+ * Keep/delete decisions and skips, saved on the device so sorting can resume later. The rules
+ * live in the core's reducer; this hook only connects it to React and to storage.
+ */
+export function useMarks(repository: MarksRepository = marksRepository) {
   const [state, dispatch] = useReducer(marksReducer, initialMarksState);
   const [loaded, setLoaded] = useState(false);
   const skipNextSave = useRef(true);
 
   useEffect(() => {
     let cancelled = false;
-    loadMarks()
+    repository
+      .load()
       .then((stored) => {
         if (!cancelled) dispatch({ type: 'hydrate', state: stored });
       })
@@ -22,7 +26,7 @@ export function useMarks() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [repository]);
 
   useEffect(() => {
     if (!loaded) return;
@@ -31,8 +35,8 @@ export function useMarks() {
       skipNextSave.current = false;
       return;
     }
-    saveMarks(state).catch((error: unknown) => console.warn('Could not save marks', error));
-  }, [loaded, state]);
+    repository.save(state).catch((error: unknown) => console.warn('Could not save marks', error));
+  }, [loaded, state, repository]);
 
   const decide = useCallback((id: string, decision: Decision) => {
     dispatch({ type: 'decide', id, decision });
