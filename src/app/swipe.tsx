@@ -9,6 +9,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ActionBar } from '@/components/ActionBar';
 import { HeaderButton } from '@/components/HeaderButton';
 import { Centered, LibraryGate } from '@/components/LibraryGate';
+import { KeyboardShortcuts, type ShortcutAction } from '../../modules/keyboard-shortcuts';
 import {
   NextCard,
   SwipeCard,
@@ -85,86 +86,101 @@ function SwipeScreen() {
     undo();
   }, [undo, resetProgress]);
 
+  const handleShortcut = useCallback(
+    (action: ShortcutAction) => {
+      if (action === 'undo') {
+        if (canUndo) handleUndo();
+        return;
+      }
+      if (current) cardRef.current?.swipe(action);
+    },
+    [canUndo, current, handleUndo],
+  );
+
   return (
-    <SafeAreaView style={styles.screen} edges={['bottom']}>
-      <Stack.Screen
-        options={{
-          headerRight: () => (
-            <HeaderButton
-              href="/review"
-              label={toDelete > 0 ? `Review (${toDelete.toLocaleString()})` : 'Review'}
-            />
-          ),
-        }}
-      />
-      <View style={styles.header}>
-        <Link href="/filters" asChild>
-          <Pressable hitSlop={6}>
-            <Text style={styles.filter}>{describeFilter(filter)} ▾</Text>
-          </Pressable>
-        </Link>
-        <Text style={styles.progress}>
-          {counts.sorted.toLocaleString()} of {ids.length.toLocaleString()} sorted
-        </Text>
-        <Text style={styles.counts}>
-          <Text style={styles.keep}>{counts.keep.toLocaleString()} keep</Text>
-          {'  ·  '}
-          <Text style={styles.delete}>{counts.delete.toLocaleString()} delete</Text>
-          {counts.skipped > 0 && (
-            <>
-              {'  ·  '}
-              <Text style={styles.skip}>{counts.skipped.toLocaleString()} skipped</Text>
-            </>
-          )}
-        </Text>
-        {limited && (
-          <Pressable onPress={() => void presentPermissionsPicker(['photo', 'video'])}>
-            <Text style={styles.link}>You gave access to some items only. Choose more</Text>
-          </Pressable>
-        )}
-      </View>
-
-      <View style={styles.deck}>
-        {current ? (
-          <>
-            {next && <NextCard key={next.id} item={next} />}
-            <SwipeCard
-              key={current.id}
-              ref={cardRef}
-              item={current}
-              progress={progress}
-              onAction={handleAction}
-            />
-          </>
-        ) : (
-          <Centered>
-            <Text style={styles.doneTitle}>
-              {ids.length === 0 ? 'Nothing here' : 'All sorted 🎉'}
-            </Text>
-            <Text style={styles.muted}>
-              {ids.length === 0
-                ? 'No photos or videos match this filter.'
-                : `${toDelete.toLocaleString()} items are marked for deletion.`}
-            </Text>
-            {toDelete > 0 && (
-              <Link href="/review" asChild>
-                <Pressable style={styles.primaryButton}>
-                  <Text style={styles.primaryButtonText}>Review and delete</Text>
-                </Pressable>
-              </Link>
+    <KeyboardShortcuts style={styles.screen} onShortcut={handleShortcut}>
+      <SafeAreaView style={styles.screen} edges={['bottom']}>
+        <Stack.Screen
+          options={{
+            headerRight: () => (
+              <HeaderButton
+                href="/review"
+                label={toDelete > 0 ? `Review (${toDelete.toLocaleString()})` : 'Review'}
+              />
+            ),
+          }}
+        />
+        <View style={styles.header}>
+          <Link href="/filters" asChild>
+            <Pressable hitSlop={6}>
+              <Text style={styles.filter}>{describeFilter(filter)} ▾</Text>
+            </Pressable>
+          </Link>
+          <Text style={styles.progress}>
+            {counts.sorted.toLocaleString()} of {ids.length.toLocaleString()} sorted
+          </Text>
+          <Text style={styles.counts}>
+            <Text style={styles.keep}>{counts.keep.toLocaleString()} keep</Text>
+            {'  ·  '}
+            <Text style={styles.delete}>{counts.delete.toLocaleString()} delete</Text>
+            {counts.skipped > 0 && (
+              <>
+                {'  ·  '}
+                <Text style={styles.skip}>{counts.skipped.toLocaleString()} skipped</Text>
+              </>
             )}
-          </Centered>
-        )}
-      </View>
+          </Text>
+          {limited && (
+            <Pressable onPress={() => void presentPermissionsPicker(['photo', 'video'])}>
+              <Text style={styles.link}>You gave access to some items only. Choose more</Text>
+            </Pressable>
+          )}
+        </View>
 
-      <ActionBar
-        progress={progress}
-        canUndo={canUndo}
-        disabled={!current}
-        onAction={(action) => cardRef.current?.swipe(action)}
-        onUndo={handleUndo}
-      />
-    </SafeAreaView>
+        <View style={styles.deckArea}>
+          <View style={styles.deck}>
+            {current ? (
+              <>
+                {next && <NextCard key={next.id} item={next} />}
+                <SwipeCard
+                  key={current.id}
+                  ref={cardRef}
+                  item={current}
+                  progress={progress}
+                  onAction={handleAction}
+                />
+              </>
+            ) : (
+              <Centered>
+                <Text style={styles.doneTitle}>
+                  {ids.length === 0 ? 'Nothing here' : 'All sorted 🎉'}
+                </Text>
+                <Text style={styles.muted}>
+                  {ids.length === 0
+                    ? 'No photos or videos match this filter.'
+                    : `${toDelete.toLocaleString()} items are marked for deletion.`}
+                </Text>
+                {toDelete > 0 && (
+                  <Link href="/review" asChild>
+                    <Pressable style={styles.primaryButton}>
+                      <Text style={styles.primaryButtonText}>Review and delete</Text>
+                    </Pressable>
+                  </Link>
+                )}
+              </Centered>
+            )}
+          </View>
+        </View>
+
+        <ActionBar
+          progress={progress}
+          canUndo={canUndo}
+          disabled={!current}
+          onAction={(action) => cardRef.current?.swipe(action)}
+          onUndo={handleUndo}
+        />
+      </SafeAreaView>
+    </KeyboardShortcuts>
   );
 }
 
@@ -185,7 +201,9 @@ const styles = StyleSheet.create({
   keep: { color: ACTION_COLORS.keep, fontWeight: '600' },
   delete: { color: ACTION_COLORS.delete, fontWeight: '600' },
   skip: { color: ACTION_COLORS.skip, fontWeight: '600' },
-  deck: { flex: 1, marginHorizontal: 16 },
+  // On a wide window (Mac, iPad) the card stays photo-sized, centered.
+  deckArea: { flex: 1, paddingHorizontal: 16, alignItems: 'center' },
+  deck: { flex: 1, width: '100%', maxWidth: 560 },
   doneTitle: { fontSize: 24, fontWeight: '700' },
   muted: { fontSize: 15, color: '#666', textAlign: 'center' },
   link: { fontSize: 15, color: '#007aff', textAlign: 'center' },
