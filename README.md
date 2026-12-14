@@ -1,6 +1,6 @@
 # Photo Cleaner
 
-An iPhone app for cleaning up your photo library one swipe at a time. Swipe right to keep, left to mark for deletion, up to skip. When you're done, review everything you marked and delete it in one go.
+An iPhone (and Mac) app for cleaning up your photo library one swipe at a time. Swipe right to keep, left to mark for deletion, up to skip. When you're done, review everything you marked and delete it in one go.
 
 Built with **React Native**, **Expo** and **TypeScript**.
 
@@ -23,6 +23,7 @@ Built with **React Native**, **Expo** and **TypeScript**.
 - **Browse your choices:** grids of kept and skipped photos, where a tap marks one for deletion
 - **Filters:** by type and by month, with how many items are left to sort in each month
 - **Safe deletion:** nothing is deleted while swiping. The review screen shows everything marked, lets you keep anything you changed your mind about, then deletes the rest at once. iOS asks to confirm, and items stay in Recently Deleted for 30 days
+- **Keyboard shortcuts:** → keep, ← delete, ↑ skip, ⌘Z undo, on Mac or with a keyboard on iPhone and iPad (a small local Expo module in Swift, `modules/keyboard-shortcuts`)
 - **Private:** everything happens on the device. No accounts, no network calls
 
 ## Tech stack
@@ -72,6 +73,21 @@ Scan the QR code with the iPhone camera. To install it as a standalone app with 
 ```bash
 npx expo run:ios --device
 ```
+
+### Mac (experimental)
+
+The same codebase builds as a native Mac Catalyst app. A config plugin (`plugins/withMacCatalyst.js`) turns it on only when asked, so the iPhone build is unchanged. It enables the Catalyst destination with ad-hoc signing, raises pod deployment targets for Xcode 27 and builds React Native from source. Two small Catalyst fixes for react-native-screens and Reanimated live in `patches/` and are applied by `npm install`.
+
+```bash
+MAC_CATALYST=1 npx expo prebuild -p ios --clean
+xcodebuild -workspace ios/PhotoCleaner.xcworkspace -scheme PhotoCleaner \
+  -configuration Debug -destination 'platform=macOS,variant=Mac Catalyst' \
+  -derivedDataPath ios/build build
+npx expo start   # keep running, then in another terminal:
+open ios/build/Build/Products/Debug-maccatalyst/PhotoCleaner.app
+```
+
+Or open `ios/PhotoCleaner.xcworkspace` in Xcode and run on "My Mac (Mac Catalyst)". The app is signed ad-hoc, so no Apple developer account is needed.
 
 ## Scripts
 
