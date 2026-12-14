@@ -60,10 +60,18 @@ function withSourceBuilds(config) {
   });
 }
 
+// Same macOS deployment target as the app's own Xcode project. CocoaPods
+// leaves pods at 10.15, which current Xcode refuses.
+const MACOS_DEPLOYMENT_TARGET = '13.4';
+
 const POD_SNIPPET = `    # Mac Catalyst: let every pod build for the Mac destination too.
+    installer.pods_project.build_configurations.each do |build_config|
+      build_config.build_settings['MACOSX_DEPLOYMENT_TARGET'] = '${MACOS_DEPLOYMENT_TARGET}'
+    end
     installer.pods_project.targets.each do |target|
       target.build_configurations.each do |build_config|
         build_config.build_settings['SUPPORTS_MACCATALYST'] = 'YES'
+        build_config.build_settings['MACOSX_DEPLOYMENT_TARGET'] = '${MACOS_DEPLOYMENT_TARGET}'
       end
     end`;
 
@@ -76,7 +84,8 @@ function withCatalystPodfile(config) {
       tag: 'with-mac-catalyst',
       src: contents,
       newSrc: POD_SNIPPET,
-      anchor: /post_install do \|installer\|/,
+      // Right after react_native_post_install(...), so it can't undo these.
+      anchor: /^ {4}\)$/,
       offset: 1,
       comment: '#',
     }).contents;
