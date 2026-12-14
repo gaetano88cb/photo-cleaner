@@ -168,9 +168,16 @@ function Dashboard() {
             <Pressable
               key={kind}
               style={({ pressed }) => [styles.row, pressed && styles.pressed]}
-              onPress={() => sortKind(kind)}
+              onPress={() =>
+                // Once every item of a type is sorted, show them with their choices instead.
+                kindLeft === 0 ? router.push(`/review?kind=${kind}`) : sortKind(kind)
+              }
               accessibilityRole="button"
-              accessibilityHint={`Sort ${kindLabel(kind).toLowerCase()} only`}
+              accessibilityHint={
+                kindLeft === 0
+                  ? `Show sorted ${kindLabel(kind).toLowerCase()}`
+                  : `Sort ${kindLabel(kind).toLowerCase()} only`
+              }
             >
               <View style={[styles.rowIcon, { backgroundColor: withAlpha(color, 0.14) }]}>
                 <Ionicons name={icon} size={20} color={color} />

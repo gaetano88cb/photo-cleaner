@@ -91,5 +91,15 @@ describe('Dashboard', () => {
 
     await fireEvent.press(screen.getByText('Videos'));
     expect(mockSetFilter).toHaveBeenLastCalledWith({ kind: 'video', month: null });
+    expect(mockPush).toHaveBeenLastCalledWith('/swipe');
+  });
+
+  it('shows a fully sorted type with its choices instead of sorting it', async () => {
+    await renderWith(apply({ type: 'decide', id: 'c', decision: 'delete' }));
+
+    expect(screen.getByText('All 1 sorted')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByText('Videos'));
+    expect(mockSetFilter).not.toHaveBeenCalled();
+    expect(mockPush).toHaveBeenLastCalledWith('/review?kind=video');
   });
 });

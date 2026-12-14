@@ -13,12 +13,13 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ACTION_COLORS } from '@/lib/actionColors';
-import { formatDuration } from '@/lib/filters';
+import { formatDuration, kindLabel, parseMediaKind } from '@/lib/filters';
 import {
   deleteAssets,
   LIBRARY_IMAGE_CACHE,
   thumbnailSource,
   type LibraryItem,
+  type MediaKind,
 } from '@/lib/library';
 import type { Decision } from '@/lib/marks';
 import { idsInGroup, parseMarkedGroup, type MarkedGroup } from '@/lib/stats';
@@ -27,10 +28,9 @@ import { useLibraryContext } from '@/state/LibraryContext';
 const COLUMNS = 3;
 const GAP = 2;
 
-const COPY: Record<
-  MarkedGroup,
-  { title: string; hint: string; emptyTitle: string; empty: string }
-> = {
+type Copy = { title: string; hint: string; emptyTitle: string; empty: string };
+
+const COPY: Record<MarkedGroup, Copy> = {
   delete: {
     title: 'Review',
     hint: 'Tap an item to keep it. Tap again to mark it for deletion.',
@@ -51,13 +51,27 @@ const COPY: Record<
   },
 };
 
+function kindCopy(kind: MediaKind): Copy {
+  const label = kindLabel(kind);
+  return {
+    title: label,
+    hint: 'Tap an item to switch between keep and delete.',
+    emptyTitle: `No ${label.toLowerCase()}`,
+    empty: `There are no ${label.toLowerCase()} in your library.`,
+  };
+}
+
 /**
  * A grid of items in one group: marked for deletion (the default, with the delete button),
- * kept, or skipped. Tapping a tile flips it between keep and delete.
+ * kept, or skipped. With `?kind=photo|video|screenshot` it lists every item of that type
+ * instead, each with its current choice. Tapping a tile flips it between keep and delete.
  */
 export default function ReviewScreen() {
-  const group = parseMarkedGroup(useLocalSearchParams<{ show?: string }>().show);
-  const copy = COPY[group];
+  const params = useLocalSearchParams<{ show?: string; kind?: string }>();
+  const kind = parseMediaKind(params.kind);
+  // A type view behaves like the kept and skipped grids: no delete button, no dimming.
+  const group = kind ? 'keep' : parseMarkedGroup(params.show);
+  const copy = kind ? kindCopy(kind) : COPY[group];
   const { items, library, state, decide, afterDelete } = useLibraryContext();
   const { width } = useWindowDimensions();
   const size = (width - GAP * (COLUMNS - 1)) / COLUMNS;
@@ -65,11 +79,13 @@ export default function ReviewScreen() {
   // Items in the group when the screen opened. Changed ones stay visible, so a tap can be
   // taken back.
   const [shownIds] = useState(() =>
-    idsInGroup(
-      items.map((item) => item.id),
-      state,
-      group,
-    ),
+    kind
+      ? items.filter((item) => item.kind === kind).map((item) => item.id)
+      : idsInGroup(
+          items.map((item) => item.id),
+          state,
+          group,
+        ),
   );
   const byId = useMemo(() => new Map(items.map((item) => [item.id, item])), [items]);
   const shown = useMemo(
