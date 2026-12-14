@@ -79,39 +79,96 @@ src/
 
 ## Getting started
 
-Requirements: macOS with Xcode, [Node.js 22 LTS](https://nodejs.org), an iPhone with [Expo Go](https://apps.apple.com/app/expo-go/id982107779).
+Requirements: a Mac with [Xcode](https://apps.apple.com/app/xcode/id497799835) (open it once to accept the license and install the iOS platform), [Node.js 22 LTS](https://nodejs.org), and an iPhone. A free Apple account is enough: no paid developer program needed.
 
 ```bash
+git clone https://github.com/gaetano88cb/photo-cleaner.git
+cd photo-cleaner
 npm install
+```
+
+`npm install` also applies the small fixes in `patches/` (via `patch-package`).
+
+### Try it in development
+
+```bash
 npx expo start --tunnel ngrok
 ```
 
-Scan the QR code with the iPhone camera. To install it as a standalone app with Xcode:
+Scan the QR code with the iPhone camera to open the app in [Expo Go](https://apps.apple.com/app/expo-go/id982107779). Code changes show up as soon as you save. Everything works in Expo Go except the keyboard shortcuts (a custom native module) and the app icon; a build (below) has both.
+
+## Building the app
+
+Two scripts build a standalone Release app, with the JavaScript bundled in, so no dev server is needed to run it.
+
+| Command                                      | What it builds                                                  |
+| -------------------------------------------- | --------------------------------------------------------------- |
+| `npm run build:ios` (`scripts/build-ios.sh`) | iPhone app, installed on the iPhone connected by cable          |
+| `npm run build:mac` (`scripts/build-mac.sh`) | Mac app (Mac Catalyst), installed in `/Applications` and opened |
+
+The native project in `ios/` is generated, never edited by hand (it is in `.gitignore`). iPhone and Mac use the same `ios/` folder with different settings, so **each script regenerates it** with `npx expo prebuild --clean` before building. You can run them one after the other in any order.
+
+### iPhone
+
+1. Connect the iPhone with a cable, unlock it and tap "Trust This Computer".
+2. On the iPhone, turn on **Settings → Privacy & Security → Developer Mode** (it restarts).
+3. Build and install:
+
+   ```bash
+   npm run build:ios                      # pick the iPhone from a list
+   npm run build:ios -- "iPhone 16"       # or name it (device name or UDID)
+   ```
+
+   The first time, choose your personal team when asked.
+
+4. The first time it opens, iOS blocks the app: go to **Settings → General → VPN & Device Management**, tap your Apple account and trust it.
+
+With a free Apple account the signature lasts **7 days**. When the app stops opening, run `npm run build:ios` again: your choices are kept.
+
+What the script runs:
 
 ```bash
-npx expo run:ios --device
+npx expo prebuild -p ios --clean
+npx expo run:ios --device --configuration Release
 ```
 
-### Mac (experimental)
+### Mac (Mac Catalyst, experimental)
 
-The same codebase builds as a native Mac Catalyst app. A config plugin (`plugins/withMacCatalyst.js`) turns it on only when asked, so the iPhone build is unchanged. It enables the Catalyst destination with ad-hoc signing, raises pod deployment targets for Xcode 27 and builds React Native from source. Two small Catalyst fixes for react-native-screens and Reanimated live in `patches/` and are applied by `npm install`.
+The same codebase builds as a native Mac app. A config plugin (`plugins/withMacCatalyst.js`) turns Catalyst on only when `MAC_CATALYST=1` is set, so the iPhone build is unchanged. It enables the Catalyst destination with ad-hoc signing ("Sign to Run Locally", no Apple account needed), raises pod deployment targets for Xcode 27 and builds React Native from source, so the first build takes a while.
+
+```bash
+npm run build:mac                  # build, install in /Applications and open
+npm run build:mac -- --no-install  # build only, the app stays in ios/build
+```
+
+The first time, macOS asks for access to Photos. What the script runs:
 
 ```bash
 MAC_CATALYST=1 npx expo prebuild -p ios --clean
 xcodebuild -workspace ios/PhotoCleaner.xcworkspace -scheme PhotoCleaner \
-  -configuration Debug -destination 'platform=macOS,variant=Mac Catalyst' \
+  -configuration Release -destination 'platform=macOS,arch=arm64,variant=Mac Catalyst' \
   -derivedDataPath ios/build build
-npx expo start   # keep running, then in another terminal:
-open ios/build/Build/Products/Debug-maccatalyst/PhotoCleaner.app
+APP=ios/build/Build/Products/Release-maccatalyst/PhotoCleaner.app
+# Re-sign the prebuilt frameworks (signed by Expo and Meta) ad hoc, and the app without
+# library validation, or macOS refuses to load them and the app quits at launch.
+find "$APP/Contents/Frameworks" -depth -name '*.framework' -exec codesign --force --sign - {} \;
+codesign --force --sign - --entitlements scripts/mac-local.entitlements "$APP"
+cp -R "$APP" /Applications/
 ```
 
-Or open `ios/PhotoCleaner.xcworkspace` in Xcode and run on "My Mac (Mac Catalyst)". The app is signed ad-hoc, so no Apple developer account is needed.
+You can also open `ios/PhotoCleaner.xcworkspace` in Xcode after the prebuild step and run on "My Mac (Mac Catalyst)".
+
+### Debug builds
+
+Both scripts take `CONFIGURATION=Debug` (for example `CONFIGURATION=Debug npm run build:mac`). A Debug app loads its JavaScript from the dev server, so keep `npx expo start` running.
 
 ## Scripts
 
 | Command             | What it does                               |
 | ------------------- | ------------------------------------------ |
 | `npm start`         | Start the Expo dev server                  |
+| `npm run build:ios` | Build and install the iPhone app           |
+| `npm run build:mac` | Build and install the Mac app              |
 | `npm test`          | Run the tests                              |
 | `npm run typecheck` | Type check the app and the core on its own |
 | `npm run lint`      | Lint with ESLint                           |
