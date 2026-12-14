@@ -37,6 +37,9 @@
       "expo-font",
       "expo-asset"
     ],
-    "scheme": "photocleaner"
+    "scheme": "photocleaner",
+    "experiments": {
+      "typedRoutes": true
+    }
   }
 }
