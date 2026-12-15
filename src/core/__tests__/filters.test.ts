@@ -7,6 +7,7 @@ import {
   formatDuration,
   monthKey,
   parseMonthKey,
+  parseMonthParam,
   summarizeMonths,
 } from '../filters';
 import type { LibraryItem } from '../media';
@@ -60,17 +61,29 @@ describe('summarizeMonths', () => {
   it('lists months newest first with undated last, counting unsorted items', () => {
     const sorted = new Set(['p1']);
     expect(summarizeMonths(items, 'all', (id) => sorted.has(id))).toEqual([
-      { month: '2026-03', total: 2, unsorted: 1 },
-      { month: '2026-02', total: 1, unsorted: 1 },
-      { month: '2025-12', total: 1, unsorted: 1 },
-      { month: 'unknown', total: 1, unsorted: 1 },
+      { month: '2026-03', total: 2, unsorted: 1, preview: ['v1', 'p1'] },
+      { month: '2026-02', total: 1, unsorted: 1, preview: ['s1'] },
+      { month: '2025-12', total: 1, unsorted: 1, preview: ['p2'] },
+      { month: 'unknown', total: 1, unsorted: 1, preview: ['p3'] },
     ]);
   });
 
   it('only counts the chosen kind', () => {
     expect(summarizeMonths(items, 'screenshot', () => false)).toEqual([
-      { month: '2026-02', total: 1, unsorted: 1 },
+      { month: '2026-02', total: 1, unsorted: 1, preview: ['s1'] },
     ]);
+  });
+
+  it('previews a few items per month, unsorted ones first', () => {
+    const many: LibraryItem[] = Array.from({ length: 8 }, (_, i) => ({
+      id: `m${i}`,
+      kind: 'photo',
+      creationTime: at(2026, 5),
+      duration: null,
+    }));
+    const sorted = new Set(['m0', 'm1', 'm2', 'm3']);
+    const [may] = summarizeMonths(many, 'all', (id) => sorted.has(id));
+    expect(may.preview).toEqual(['m4', 'm5', 'm6', 'm7', 'm0']);
   });
 });
 
@@ -87,6 +100,16 @@ describe('parseMonthKey', () => {
 
   it('gives null for undated items', () => {
     expect(parseMonthKey('unknown')).toBeNull();
+  });
+});
+
+describe('parseMonthParam', () => {
+  it('accepts month keys only', () => {
+    expect(parseMonthParam('2026-03')).toBe('2026-03');
+    expect(parseMonthParam('unknown')).toBe('unknown');
+    expect(parseMonthParam('2026-13')).toBeNull();
+    expect(parseMonthParam(['2026-03'])).toBeNull();
+    expect(parseMonthParam(undefined)).toBeNull();
   });
 });
 

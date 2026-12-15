@@ -52,4 +52,5 @@ export const withTiming = (
 };
 export const withSpring = finalValue;
 export const withSequence = (...values: unknown[]) => values[values.length - 1];
+export const ReduceMotion = { System: 'system', Always: 'always', Never: 'never' };
 export const Extrapolation = { CLAMP: 'clamp', EXTEND: 'extend', IDENTITY: 'identity' };

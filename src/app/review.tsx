@@ -17,8 +17,10 @@ import {
   formatDuration,
   idsInGroup,
   isDeleteCancelled,
+  monthKey,
   parseMarkedGroup,
   parseMediaKind,
+  parseMonthParam,
   type Decision,
   type LibraryItem,
   type MarkedGroup,
@@ -26,7 +28,7 @@ import {
 } from '@/core';
 import { LIBRARY_IMAGE_CACHE, photoLibrary, thumbnailSource } from '@/platform';
 import { useLibraryContext } from '@/state/LibraryContext';
-import { kindLabel, useI18n, type Translator } from '@/i18n';
+import { kindLabel, monthLabel, useI18n, type Translator } from '@/i18n';
 import { ACTION_COLORS } from '@/theme/actionColors';
 
 const COLUMNS = 3;
@@ -53,6 +55,16 @@ function kindCopy(i18n: Translator, kind: MediaKind): Copy {
   };
 }
 
+function monthCopy(i18n: Translator, month: string): Copy {
+  const { t } = i18n;
+  return {
+    title: monthLabel(i18n, month),
+    hint: t('review.kindHint'),
+    emptyTitle: t('review.monthEmptyTitle'),
+    empty: t('review.monthEmpty'),
+  };
+}
+
 /** What went wrong in the last delete, kept as data so it shows in the current language. */
 type DeleteError =
   { type: 'partial'; remaining: number; total: number } | { type: 'system'; message: string };
@@ -60,16 +72,22 @@ type DeleteError =
 /**
  * A grid of items in one group: marked for deletion (the default, with the delete button),
  * kept, or skipped. With `?kind=photo|video|screenshot` it lists every item of that type
- * instead, each with its current choice. Tapping a tile flips it between keep and delete.
+ * instead, and with `?month=2026-03` every item from that month, each with its current choice.
+ * Tapping a tile flips it between keep and delete.
  */
 export default function ReviewScreen() {
-  const params = useLocalSearchParams<{ show?: string; kind?: string }>();
+  const params = useLocalSearchParams<{ show?: string; kind?: string; month?: string }>();
   const kind = parseMediaKind(params.kind);
-  // A type view behaves like the kept and skipped grids: no delete button, no dimming.
-  const group = kind ? 'keep' : parseMarkedGroup(params.show);
+  const month = kind ? null : parseMonthParam(params.month);
+  // A type or month view behaves like the kept and skipped grids: no delete button, no dimming.
+  const group = kind || month ? 'keep' : parseMarkedGroup(params.show);
   const i18n = useI18n();
   const { t } = i18n;
-  const copy = kind ? kindCopy(i18n, kind) : groupCopy(i18n, group);
+  const copy = kind
+    ? kindCopy(i18n, kind)
+    : month
+      ? monthCopy(i18n, month)
+      : groupCopy(i18n, group);
   const { items, library, state, decide, afterDelete } = useLibraryContext();
   const { width } = useWindowDimensions();
   const size = (width - GAP * (COLUMNS - 1)) / COLUMNS;
@@ -77,8 +95,10 @@ export default function ReviewScreen() {
   // Items in the group when the screen opened. Changed ones stay visible, so a tap can be
   // taken back.
   const [shownIds] = useState(() =>
-    kind
-      ? items.filter((item) => item.kind === kind).map((item) => item.id)
+    kind || month
+      ? items
+          .filter((item) => (kind ? item.kind === kind : monthKey(item.creationTime) === month))
+          .map((item) => item.id)
       : idsInGroup(
           items.map((item) => item.id),
           state,

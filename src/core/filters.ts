@@ -22,6 +22,12 @@ export function monthKey(creationTime: number | null): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
 }
 
+/** Reads a month key (`2026-03`, or `unknown`) from a route parameter. Anything else gives null. */
+export function parseMonthParam(value: unknown): string | null {
+  if (value === 'unknown') return value;
+  return typeof value === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(value) ? value : null;
+}
+
 export function matchesFilter(item: LibraryItem, filter: Filter): boolean {
   if (filter.kind !== 'all' && item.kind !== filter.kind) return false;
   if (filter.month !== null && monthKey(item.creationTime) !== filter.month) return false;
@@ -32,27 +38,45 @@ export function applyFilter(items: readonly LibraryItem[], filter: Filter): Libr
   return items.filter((item) => matchesFilter(item, filter));
 }
 
-export type MonthSummary = { month: string; total: number; unsorted: number };
+export type MonthSummary = {
+  month: string;
+  total: number;
+  unsorted: number;
+  /** Up to `MONTH_PREVIEW_SIZE` ids to show for the month: unsorted ones first, in library order. */
+  preview: string[];
+};
+
+export const MONTH_PREVIEW_SIZE = 5;
 
 /**
  * Lists the months that have items of the given kind, newest first, with how many items each
- * month has and how many are still unsorted.
+ * month has, how many are still unsorted, and a few ids to show as its preview.
  */
 export function summarizeMonths(
   items: readonly LibraryItem[],
   kind: KindFilter,
   isSorted: (id: string) => boolean,
 ): MonthSummary[] {
-  const byMonth = new Map<string, MonthSummary>();
+  const byMonth = new Map<string, MonthSummary & { sortedPreview: string[] }>();
   for (const item of items) {
     if (kind !== 'all' && item.kind !== kind) continue;
     const month = monthKey(item.creationTime);
-    const summary = byMonth.get(month) ?? { month, total: 0, unsorted: 0 };
+    let summary = byMonth.get(month);
+    if (!summary) {
+      summary = { month, total: 0, unsorted: 0, preview: [], sortedPreview: [] };
+      byMonth.set(month, summary);
+    }
     summary.total += 1;
-    if (!isSorted(item.id)) summary.unsorted += 1;
-    byMonth.set(month, summary);
+    const sorted = isSorted(item.id);
+    if (!sorted) summary.unsorted += 1;
+    const sample = sorted ? summary.sortedPreview : summary.preview;
+    if (sample.length < MONTH_PREVIEW_SIZE) sample.push(item.id);
   }
-  return [...byMonth.values()].sort((a, b) => {
+  const summaries = [...byMonth.values()].map(({ sortedPreview, ...summary }) => ({
+    ...summary,
+    preview: [...summary.preview, ...sortedPreview].slice(0, MONTH_PREVIEW_SIZE),
+  }));
+  return summaries.sort((a, b) => {
     if (a.month === 'unknown') return 1;
     if (b.month === 'unknown') return -1;
     return b.month.localeCompare(a.month);
