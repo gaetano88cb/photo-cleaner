@@ -59,8 +59,9 @@ export const en = {
     showFewerMonths: 'Show fewer months',
   },
   filters: {
-    show: 'Show',
-    month: 'Month',
+    leftShort: '{count} left',
+    allMonthsDetail: { one: '{count} left', other: '{count} left' },
+    monthTile: '{month}, {detail}',
     allMonths: 'All months',
     noDate: 'No date',
     everything: 'All photos and videos',

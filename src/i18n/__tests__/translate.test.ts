@@ -35,6 +35,12 @@ describe('t', () => {
     expect(it_.t('review.deleteButton', { count: 0 })).toBe('Elimina 0 elementi');
   });
 
+  it('gives short month names for the calendar', () => {
+    expect(en.formatMonthShort(1)).toBe('Jan');
+    expect(it_.formatMonthShort(1)).toBe('Gen');
+    expect(it_.formatMonthShort(9)).toBe('Set');
+  });
+
   it('formats dates in the language', () => {
     const time = new Date(2026, 10, 14, 18, 42).getTime();
     expect(en.formatDate(time)).toBe('Nov 14, 2026');

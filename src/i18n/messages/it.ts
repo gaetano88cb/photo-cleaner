@@ -55,8 +55,9 @@ export const it: Messages = {
     showFewerMonths: 'Mostra meno mesi',
   },
   filters: {
-    show: 'Mostra',
-    month: 'Mese',
+    leftShort: '{count} da fare',
+    allMonthsDetail: { one: '{count} da smistare', other: '{count} da smistare' },
+    monthTile: '{month}, {detail}',
     allMonths: 'Tutti i mesi',
     noDate: 'Senza data',
     everything: 'Tutte le foto e i video',
