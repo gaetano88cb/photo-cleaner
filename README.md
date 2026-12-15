@@ -24,6 +24,7 @@ Built with **React Native**, **Expo** and **TypeScript**.
 - **Filters:** by type and by month, with how many items are left to sort in each month
 - **Safe deletion:** nothing is deleted while swiping. The review screen shows everything marked, lets you keep anything you changed your mind about, then deletes the rest at once. iOS asks to confirm, and items stay in Recently Deleted for 30 days
 - **Keyboard shortcuts:** → keep, ← delete, ↑ skip, ⌘Z undo, on Mac or with a keyboard on iPhone and iPad (a small local Expo module in Swift, `modules/keyboard-shortcuts`)
+- **Speaks your language:** English and Italian, following the phone's language (or the one picked for the app in Settings). Numbers, month names and plurals follow the locale too
 - **Private:** everything happens on the device. No accounts, no network calls
 
 ## Tech stack
@@ -36,6 +37,7 @@ Built with **React Native**, **Expo** and **TypeScript**.
 | Images, video | `expo-image` (loads `ph://` assets at display size), `expo-video`                                                 |
 | Gestures      | Gesture Handler 3 (`usePanGesture`) and Reanimated 4 shared values, running on the UI thread                      |
 | Storage       | AsyncStorage                                                                                                      |
+| Languages     | `expo-localization` plus a small typed dictionary (`src/i18n`), `Intl` for numbers, dates and plurals             |
 | Quality       | ESLint (`eslint-config-expo`, React Compiler rules), Prettier, Jest, React Native Testing Library, GitHub Actions |
 
 ## Architecture
@@ -74,8 +76,27 @@ src/
 ├── components/          SwipeCard, ActionBar, MediaView, ...
 ├── hooks/               useLibrary (permissions + loading), useMarks (reducer + saving)
 ├── state/               LibraryContext shared by all screens
+├── i18n/                Texts in every language, and the translator that follows the device language
 └── theme/               Colors and fonts
 ```
+
+## Languages
+
+The app follows the phone's language: iOS gives the list of preferred languages, and the first one the app has wins (someone who prefers French, then Italian, gets Italian). With none, it uses English. On iOS each app can also have its own language, in **Settings → Photo Cleaner → Language**.
+
+- **Texts** live in `src/i18n/messages/`, one file per language. English (`en.ts`) is the source and the fallback.
+- **Type safe.** Every language has the type of the English file, so a missing or extra key is a compile error. `t('swipe.progress', { sorted, total })` only takes keys that exist and asks for exactly the `{placeholders}` the text uses (read from the English text with template literal types).
+- **Plurals** are objects such as `{ one: 'Delete {count} item', other: 'Delete {count} items' }`, picked by `count` with `Intl.PluralRules`, so languages with more forms (Polish `few` and `many`) just add them.
+- **Numbers and months** are formatted with `Intl` for the device locale (`1,200` in English, `34.000` in Italian, `Marzo 2026`).
+- **The core has no text.** `src/core` returns data (a media type, a month key like `2026-03`); `src/i18n/labels.ts` turns it into words.
+- **Native texts:** the Photos permission prompt is translated through `locales/<code>.json` (Info.plist strings), and the Mac keyboard shortcut titles come from the same dictionary.
+- **Tests** check that every language has the same keys and placeholders as English and every plural form its grammar needs.
+
+To add a language, for example German:
+
+1. Copy `src/i18n/messages/en.ts` to `de.ts`, translate it, and add it to `MESSAGES` in `src/i18n/messages.ts`.
+2. Add `locales/de.json` with the permission text, and `"de"` to `locales` and to `supportedLocales` (the `expo-localization` plugin) in `app.json`.
+3. Run `npm test`, then rebuild the app (the permission text is native).
 
 ## Getting started
 
@@ -180,6 +201,7 @@ Both scripts take `CONFIGURATION=Debug` (for example `CONFIGURATION=Debug npm ru
 - **Core:** the marks reducer, queue order, dashboard stats, filters, month grouping, saving marks and verified deletion, all against in-memory fakes
 - **Platform:** media type detection from `expo-media-library` metadata and the image cache settings
 - **Hooks:** `useMarks` saving to and restoring from storage
+- **Languages:** the same keys, placeholders and plural forms in every language, picking the device language, plurals, number and month formatting
 - **Components:** the action buttons, the dashboard's stats and links, and the review screen's keep / delete flow, including when Photos doesn't delete everything and when the user cancels
 
 ## License

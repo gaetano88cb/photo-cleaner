@@ -68,32 +68,17 @@ export function countByKind(items: readonly LibraryItem[]): Record<KindFilter, n
   return counts;
 }
 
-const KIND_LABELS: Record<KindFilter, string> = {
-  all: 'Everything',
-  photo: 'Photos',
-  video: 'Videos',
-  screenshot: 'Screenshots',
-};
-
-export function kindLabel(kind: KindFilter): string {
-  return KIND_LABELS[kind];
+/**
+ * Reads a month key back into numbers (`month` is 1 to 12), or null for `unknown`. The app turns
+ * it into a label in the user's language; the core itself has no UI text.
+ */
+export function parseMonthKey(month: string): { year: number; month: number } | null {
+  const match = /^(\d{4})-(\d{2})$/.exec(month);
+  if (!match) return null;
+  return { year: Number(match[1]), month: Number(match[2]) };
 }
 
-/** A month key as a readable label, e.g. `March 2026`. */
-export function monthLabel(month: string, locale?: string): string {
-  if (month === 'unknown') return 'No date';
-  const [year, m] = month.split('-').map(Number);
-  return new Date(year, m - 1, 1).toLocaleDateString(locale, { month: 'long', year: 'numeric' });
-}
-
-/** A short description of the filter for headers, e.g. `Videos · March 2026`. */
-export function describeFilter(filter: Filter, locale?: string): string {
-  const parts: string[] = [];
-  if (filter.kind !== 'all') parts.push(kindLabel(filter.kind));
-  if (filter.month !== null) parts.push(monthLabel(filter.month, locale));
-  return parts.length ? parts.join(' · ') : 'All photos and videos';
-}
-
+/** A duration as `m:ss`. Digits only, so it reads the same in every language. */
 export function formatDuration(seconds: number | null): string {
   if (seconds === null) return '';
   const total = Math.round(seconds);

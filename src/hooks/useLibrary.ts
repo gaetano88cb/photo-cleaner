@@ -7,12 +7,13 @@ import { photoLibrary } from '@/platform';
 type LibraryState =
   | { status: 'loading' }
   | { status: 'ready'; items: LibraryItem[] }
-  | { status: 'error'; message: string };
+  /** `message` is the system's own error text, or null to show the app's generic one. */
+  | { status: 'error'; message: string | null };
 
 function toErrorState(error: unknown): LibraryState {
   return {
     status: 'error',
-    message: error instanceof Error ? error.message : 'Could not read your photos.',
+    message: error instanceof Error ? error.message : null,
   };
 }
 

@@ -16,14 +16,8 @@ import {
   type ActionProgress,
   type SwipeCardHandle,
 } from '@/components/SwipeCard';
-import {
-  applyFilter,
-  countMarks,
-  describeFilter,
-  idsMarkedForDeletion,
-  queueIds,
-  type SwipeAction,
-} from '@/core';
+import { applyFilter, countMarks, idsMarkedForDeletion, queueIds, type SwipeAction } from '@/core';
+import { describeFilter, useI18n } from '@/i18n';
 import { ACTION_COLORS } from '@/theme/actionColors';
 import { useLibraryContext } from '@/state/LibraryContext';
 
@@ -37,6 +31,8 @@ export default function SwipeRoute() {
 
 function SwipeScreen() {
   const { limited, items, filter, state, canUndo, decide, skip, undo } = useLibraryContext();
+  const i18n = useI18n();
+  const { t } = i18n;
   const cardRef = useRef<SwipeCardHandle>(null);
   const keepProgress = useSharedValue(0);
   const deleteProgress = useSharedValue(0);
@@ -103,15 +99,27 @@ function SwipeScreen() {
     [canUndo, current, handleUndo],
   );
 
+  const shortcutTitles = useMemo(
+    () => ({
+      keep: t('actions.keep'),
+      delete: t('actions.delete'),
+      skip: t('actions.skip'),
+      undo: t('actions.undo'),
+    }),
+    [t],
+  );
+
   return (
-    <KeyboardShortcuts style={styles.screen} onShortcut={handleShortcut}>
+    <KeyboardShortcuts style={styles.screen} titles={shortcutTitles} onShortcut={handleShortcut}>
       <SafeAreaView style={styles.screen} edges={['bottom']}>
         <Stack.Screen
           options={{
             headerRight: () => (
               <HeaderButton
                 href="/review"
-                label={toDelete > 0 ? `Review (${toDelete.toLocaleString()})` : 'Review'}
+                label={
+                  toDelete > 0 ? t('swipe.reviewCount', { count: toDelete }) : t('swipe.review')
+                }
               />
             ),
           }}
@@ -119,26 +127,26 @@ function SwipeScreen() {
         <View style={styles.header}>
           <Link href="/filters" asChild>
             <Pressable hitSlop={6}>
-              <Text style={styles.filter}>{describeFilter(filter)} ▾</Text>
+              <Text style={styles.filter}>{describeFilter(i18n, filter)} ▾</Text>
             </Pressable>
           </Link>
           <Text style={styles.progress}>
-            {counts.sorted.toLocaleString()} of {ids.length.toLocaleString()} sorted
+            {t('swipe.progress', { sorted: counts.sorted, total: ids.length })}
           </Text>
           <Text style={styles.counts}>
-            <Text style={styles.keep}>{counts.keep.toLocaleString()} keep</Text>
+            <Text style={styles.keep}>{t('swipe.keepCount', { count: counts.keep })}</Text>
             {'  ·  '}
-            <Text style={styles.delete}>{counts.delete.toLocaleString()} delete</Text>
+            <Text style={styles.delete}>{t('swipe.deleteCount', { count: counts.delete })}</Text>
             {counts.skipped > 0 && (
               <>
                 {'  ·  '}
-                <Text style={styles.skip}>{counts.skipped.toLocaleString()} skipped</Text>
+                <Text style={styles.skip}>{t('swipe.skipCount', { count: counts.skipped })}</Text>
               </>
             )}
           </Text>
           {limited && (
             <Pressable onPress={() => void presentPermissionsPicker(['photo', 'video'])}>
-              <Text style={styles.link}>You gave access to some items only. Choose more</Text>
+              <Text style={styles.link}>{t('library.limited')}</Text>
             </Pressable>
           )}
         </View>
@@ -159,17 +167,17 @@ function SwipeScreen() {
             ) : (
               <Centered>
                 <Text style={styles.doneTitle}>
-                  {ids.length === 0 ? 'Nothing here' : 'All sorted 🎉'}
+                  {ids.length === 0 ? t('swipe.nothingHere') : t('swipe.allSorted')}
                 </Text>
                 <Text style={styles.muted}>
                   {ids.length === 0
-                    ? 'No photos or videos match this filter.'
-                    : `${toDelete.toLocaleString()} items are marked for deletion.`}
+                    ? t('swipe.noMatch')
+                    : t('swipe.markedForDeletion', { count: toDelete })}
                 </Text>
                 {toDelete > 0 && (
                   <Link href="/review" asChild>
                     <Pressable style={styles.primaryButton}>
-                      <Text style={styles.primaryButtonText}>Review and delete</Text>
+                      <Text style={styles.primaryButtonText}>{t('swipe.reviewAndDelete')}</Text>
                     </Pressable>
                   </Link>
                 )}

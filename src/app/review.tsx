@@ -17,7 +17,6 @@ import {
   formatDuration,
   idsInGroup,
   isDeleteCancelled,
-  kindLabel,
   parseMarkedGroup,
   parseMediaKind,
   type Decision,
@@ -27,6 +26,7 @@ import {
 } from '@/core';
 import { LIBRARY_IMAGE_CACHE, photoLibrary, thumbnailSource } from '@/platform';
 import { useLibraryContext } from '@/state/LibraryContext';
+import { kindLabel, useI18n, type Translator } from '@/i18n';
 import { ACTION_COLORS } from '@/theme/actionColors';
 
 const COLUMNS = 3;
@@ -34,36 +34,28 @@ const GAP = 2;
 
 type Copy = { title: string; hint: string; emptyTitle: string; empty: string };
 
-const COPY: Record<MarkedGroup, Copy> = {
-  delete: {
-    title: 'Review',
-    hint: 'Tap an item to keep it. Tap again to mark it for deletion.',
-    emptyTitle: 'Nothing to delete',
-    empty: "Swipe left on photos you don't want, then come back here.",
-  },
-  keep: {
-    title: 'Kept',
-    hint: 'Tap an item to mark it for deletion. Tap again to keep it.',
-    emptyTitle: 'Nothing kept yet',
-    empty: 'Swipe right on photos you want to keep.',
-  },
-  skip: {
-    title: 'Skipped',
-    hint: 'Tap an item to mark it for deletion. Tap again to keep it.',
-    emptyTitle: 'Nothing skipped',
-    empty: 'Swipe up on a photo to decide about it later.',
-  },
-};
-
-function kindCopy(kind: MediaKind): Copy {
-  const label = kindLabel(kind);
+function groupCopy({ t }: Translator, group: MarkedGroup): Copy {
   return {
-    title: label,
-    hint: 'Tap an item to switch between keep and delete.',
-    emptyTitle: `No ${label.toLowerCase()}`,
-    empty: `There are no ${label.toLowerCase()} in your library.`,
+    title: t(`review.${group}.title`),
+    hint: t(`review.${group}.hint`),
+    emptyTitle: t(`review.${group}.emptyTitle`),
+    empty: t(`review.${group}.empty`),
   };
 }
+
+function kindCopy(i18n: Translator, kind: MediaKind): Copy {
+  const { t } = i18n;
+  return {
+    title: kindLabel(i18n, kind),
+    hint: t('review.kindHint'),
+    emptyTitle: t(`review.kindEmptyTitle.${kind}`),
+    empty: t(`review.kindEmpty.${kind}`),
+  };
+}
+
+/** What went wrong in the last delete, kept as data so it shows in the current language. */
+type DeleteError =
+  { type: 'partial'; remaining: number; total: number } | { type: 'system'; message: string };
 
 /**
  * A grid of items in one group: marked for deletion (the default, with the delete button),
@@ -75,7 +67,9 @@ export default function ReviewScreen() {
   const kind = parseMediaKind(params.kind);
   // A type view behaves like the kept and skipped grids: no delete button, no dimming.
   const group = kind ? 'keep' : parseMarkedGroup(params.show);
-  const copy = kind ? kindCopy(kind) : COPY[group];
+  const i18n = useI18n();
+  const { t } = i18n;
+  const copy = kind ? kindCopy(i18n, kind) : groupCopy(i18n, group);
   const { items, library, state, decide, afterDelete } = useLibraryContext();
   const { width } = useWindowDimensions();
   const size = (width - GAP * (COLUMNS - 1)) / COLUMNS;
@@ -98,7 +92,7 @@ export default function ReviewScreen() {
   );
   const toDelete = shown.filter((item) => state.marks[item.id] === 'delete').map((i) => i.id);
   const [deleting, setDeleting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<DeleteError | null>(null);
 
   const toggle = (id: string) => {
     decide(id, state.marks[id] === 'delete' ? 'keep' : 'delete');
@@ -113,14 +107,13 @@ export default function ReviewScreen() {
       if (remaining.length === 0) {
         router.back();
       } else {
-        setError(
-          `${remaining.length.toLocaleString()} of ${toDelete.length.toLocaleString()} items ` +
-            `were not deleted by Photos. They are still marked, so you can try again.`,
-        );
+        setError({ type: 'partial', remaining: remaining.length, total: toDelete.length });
       }
     } catch (e) {
       // iOS rejects when the user taps "Don't Allow" in its confirmation. That needs no message.
-      if (!isDeleteCancelled(e)) setError(e instanceof Error ? e.message : String(e));
+      if (!isDeleteCancelled(e)) {
+        setError({ type: 'system', message: e instanceof Error ? e.message : String(e) });
+      }
     } finally {
       setDeleting(false);
     }
@@ -169,7 +162,13 @@ export default function ReviewScreen() {
       />
       {group === 'delete' ? (
         <View style={styles.footer}>
-          {error && <Text style={styles.error}>{error}</Text>}
+          {error && (
+            <Text style={styles.error}>
+              {error.type === 'partial'
+                ? t('review.notAllDeleted', { count: error.remaining, total: error.total })
+                : error.message}
+            </Text>
+          )}
           <Pressable
             style={[styles.deleteButton, (toDelete.length === 0 || deleting) && styles.disabled]}
             disabled={toDelete.length === 0 || deleting}
@@ -180,11 +179,11 @@ export default function ReviewScreen() {
               <ActivityIndicator color="#fff" />
             ) : (
               <Text style={styles.deleteText}>
-                Delete {toDelete.length.toLocaleString()} {toDelete.length === 1 ? 'item' : 'items'}
+                {t('review.deleteButton', { count: toDelete.length })}
               </Text>
             )}
           </Pressable>
-          <Text style={styles.muted}>Deleted items stay in Recently Deleted for 30 days.</Text>
+          <Text style={styles.muted}>{t('review.recentlyDeleted')}</Text>
         </View>
       ) : (
         <MarkedSummary ids={shownIds} marks={state.marks} />
@@ -201,6 +200,7 @@ function MarkedSummary({
   ids: readonly string[];
   marks: Record<string, Decision>;
 }) {
+  const { t } = useI18n();
   const count = ids.filter((id) => marks[id] === 'delete').length;
   if (count === 0) return null;
   return (
@@ -210,9 +210,7 @@ function MarkedSummary({
         onPress={() => router.push('/review')}
         accessibilityRole="button"
       >
-        <Text style={styles.outlineText}>
-          {count.toLocaleString()} marked for deletion · Review
-        </Text>
+        <Text style={styles.outlineText}>{t('review.markedSummary', { count })}</Text>
       </Pressable>
     </View>
   );
@@ -227,20 +225,22 @@ type TileProps = {
   onPress: () => void;
 };
 
-const BADGES: Record<'keep' | 'delete' | 'skip', { color: string; text: string; label: string }> = {
-  delete: { color: ACTION_COLORS.delete, text: '✕', label: 'Marked for deletion. Tap to keep' },
-  keep: { color: ACTION_COLORS.keep, text: '✓', label: 'Kept. Tap to delete' },
-  skip: { color: ACTION_COLORS.skip, text: '↷', label: 'Skipped. Tap to delete' },
+const BADGES: Record<'keep' | 'delete' | 'skip', { color: string; text: string }> = {
+  delete: { color: ACTION_COLORS.delete, text: '✕' },
+  keep: { color: ACTION_COLORS.keep, text: '✓' },
+  skip: { color: ACTION_COLORS.skip, text: '↷' },
 };
 
 function Tile({ item, size, mark, dimmed, onPress }: TileProps) {
-  const badge = BADGES[mark ?? 'skip'];
+  const { t } = useI18n();
+  const state = mark ?? 'skip';
+  const badge = BADGES[state];
   return (
     <Pressable
       onPress={onPress}
       style={{ width: size, height: size }}
       accessibilityRole="button"
-      accessibilityLabel={badge.label}
+      accessibilityLabel={t(`review.badge.${state}`)}
     >
       <Image
         source={thumbnailSource(item.id)}

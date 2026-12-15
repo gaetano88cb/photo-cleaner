@@ -1,21 +1,21 @@
 import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { useI18n } from '@/i18n';
+
 type Props = {
   canAskAgain: boolean;
   onRequest: () => void;
 };
 
 export function PermissionPrompt({ canAskAgain, onRequest }: Props) {
+  const { t } = useI18n();
   return (
     <View style={styles.container}>
-      <Text style={styles.title}>Allow access to your photos</Text>
-      <Text style={styles.body}>
-        Photo Cleaner shows your photos one at a time so you can sort them. Nothing leaves your
-        phone, and nothing is deleted until you review and confirm.
-      </Text>
+      <Text style={styles.title}>{t('permission.title')}</Text>
+      <Text style={styles.body}>{t('permission.body')}</Text>
       {canAskAgain ? (
         <Pressable style={styles.button} onPress={onRequest} accessibilityRole="button">
-          <Text style={styles.buttonText}>Allow access</Text>
+          <Text style={styles.buttonText}>{t('permission.allow')}</Text>
         </Pressable>
       ) : (
         <Pressable
@@ -23,7 +23,7 @@ export function PermissionPrompt({ canAskAgain, onRequest }: Props) {
           onPress={() => void Linking.openSettings()}
           accessibilityRole="button"
         >
-          <Text style={styles.buttonText}>Open Settings</Text>
+          <Text style={styles.buttonText}>{t('permission.openSettings')}</Text>
         </Pressable>
       )}
     </View>

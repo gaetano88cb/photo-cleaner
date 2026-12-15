@@ -4,9 +4,9 @@ import {
   ALL_FILTER,
   applyFilter,
   countByKind,
-  describeFilter,
   formatDuration,
   monthKey,
+  parseMonthKey,
   summarizeMonths,
 } from '../filters';
 import type { LibraryItem } from '../media';
@@ -80,15 +80,13 @@ describe('countByKind', () => {
   });
 });
 
-describe('describeFilter', () => {
-  it('describes the default filter', () => {
-    expect(describeFilter(ALL_FILTER)).toBe('All photos and videos');
+describe('parseMonthKey', () => {
+  it('reads a month key back into numbers', () => {
+    expect(parseMonthKey('2026-03')).toEqual({ year: 2026, month: 3 });
   });
 
-  it('names the kind and month', () => {
-    expect(describeFilter({ kind: 'video', month: '2026-03' }, 'en-US')).toBe(
-      'Videos · March 2026',
-    );
+  it('gives null for undated items', () => {
+    expect(parseMonthKey('unknown')).toBeNull();
   });
 });
 
