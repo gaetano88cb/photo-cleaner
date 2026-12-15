@@ -30,6 +30,7 @@ export {
   applyFilter,
   countByKind,
   formatDuration,
+  groupByMonth,
   matchesFilter,
   monthKey,
   MONTH_PREVIEW_SIZE,
@@ -39,6 +40,7 @@ export {
   summarizeMonths,
   type Filter,
   type KindFilter,
+  type MonthGroup,
   type MonthSummary,
 } from './filters';
 export {
