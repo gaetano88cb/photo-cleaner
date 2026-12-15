@@ -85,11 +85,6 @@ export const it: Messages = {
     skip: 'Salta',
     undo: 'Annulla',
   },
-  stamps: {
-    keep: 'TIENI',
-    delete: 'ELIMINA',
-    skip: 'SALTA',
-  },
   media: {
     screenshot: 'Screenshot',
   },

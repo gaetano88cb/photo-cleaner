@@ -58,7 +58,14 @@ function Screens() {
             headerLargeTitleStyle: { fontFamily: FONTS.display, color: COLORS.text },
           }}
         />
-        <Stack.Screen name="swipe" options={{ title: t('screens.sort') }} />
+        <Stack.Screen
+          name="swipe"
+          options={{
+            title: t('screens.sort'),
+            headerShadowVisible: false,
+            headerStyle: { backgroundColor: COLORS.background },
+          }}
+        />
         <Stack.Screen
           name="filters"
           options={{ title: t('screens.filter'), presentation: 'modal' }}

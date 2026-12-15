@@ -8,6 +8,7 @@ import {
   marksReducer,
   parseMarksState,
   queueIds,
+  recentChoices,
   type MarksState,
 } from '../marks';
 
@@ -160,5 +161,23 @@ describe('parseMarksState', () => {
   it('round-trips a saved state', () => {
     const state = skip(decide(decide(initialMarksState, 'a', 'keep'), 'b', 'delete'), 'c');
     expect(parseMarksState(JSON.stringify(state))).toEqual(state);
+  });
+});
+
+describe('recentChoices', () => {
+  it('lists the last choices among the given ids, oldest first', () => {
+    let state = decide(initialMarksState, 'a', 'keep');
+    state = decide(state, 'b', 'delete');
+    state = skip(state, 'c');
+    state = decide(state, 'x', 'keep');
+    expect(recentChoices(['a', 'b', 'c'], state, 2)).toEqual([
+      { id: 'b', action: 'delete' },
+      { id: 'c', action: 'skip' },
+    ]);
+  });
+
+  it('follows undo', () => {
+    const state = undo(decide(decide(initialMarksState, 'a', 'keep'), 'b', 'delete'));
+    expect(recentChoices(['a', 'b'], state, 3)).toEqual([{ id: 'a', action: 'keep' }]);
   });
 });

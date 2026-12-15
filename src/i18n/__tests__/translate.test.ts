@@ -35,6 +35,12 @@ describe('t', () => {
     expect(it_.t('review.deleteButton', { count: 0 })).toBe('Elimina 0 elementi');
   });
 
+  it('formats dates in the language', () => {
+    const time = new Date(2026, 10, 14, 18, 42).getTime();
+    expect(en.formatDate(time)).toBe('Nov 14, 2026');
+    expect(it_.formatDate(time)).toBe('14 nov 2026');
+  });
+
   it('formats months in the language, starting with a capital', () => {
     expect(monthLabel(en, '2026-03')).toBe('March 2026');
     expect(monthLabel(it_, '2026-03')).toBe('Marzo 2026');
