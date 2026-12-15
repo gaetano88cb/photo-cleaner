@@ -19,10 +19,24 @@ export const en = {
     screenshot: 'Screenshots',
   },
   permission: {
-    title: 'Allow access to your photos',
-    body: 'Photo Cleaner shows your photos one at a time so you can sort them. Nothing leaves your phone, and nothing is deleted until you review and confirm.',
-    allow: 'Allow access',
+    title: 'Clean up your camera roll, one photo at a time',
+    points: {
+      swipe: {
+        title: 'Swipe to decide',
+        body: 'Right to keep, left to delete, up to skip.',
+      },
+      private: {
+        title: 'Everything stays on your phone',
+        body: 'No photo is uploaded anywhere.',
+      },
+      confirm: {
+        title: 'Nothing is deleted until you confirm',
+        body: 'You review everything first, and Photos keeps deleted items for 30 days.',
+      },
+    },
+    allow: 'Allow access to photos',
     openSettings: 'Open Settings',
+    denied: 'Photo access is off. Turn it on in Settings, under Photo Cleaner.',
   },
   library: {
     loading: 'Reading your library…',

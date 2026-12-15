@@ -15,10 +15,24 @@ export const it: Messages = {
     screenshot: 'Screenshot',
   },
   permission: {
-    title: "Consenti l'accesso alle tue foto",
-    body: 'Photo Cleaner ti mostra le foto una alla volta per smistarle. Niente lascia il telefono e niente viene eliminato finché non rivedi e confermi.',
-    allow: "Consenti l'accesso",
+    title: 'Fai ordine nel rullino, una foto alla volta',
+    points: {
+      swipe: {
+        title: 'Scorri per decidere',
+        body: 'Destra per tenere, sinistra per eliminare, su per saltare.',
+      },
+      private: {
+        title: 'Tutto resta sul telefono',
+        body: 'Nessuna foto viene caricata da nessuna parte.',
+      },
+      confirm: {
+        title: 'Elimini solo quando confermi',
+        body: 'Prima rivedi tutto, e Foto tiene gli elementi eliminati per 30 giorni.',
+      },
+    },
+    allow: "Consenti l'accesso alle foto",
     openSettings: 'Apri Impostazioni',
+    denied: "L'accesso alle foto è disattivato. Attivalo in Impostazioni, alla voce Photo Cleaner.",
   },
   library: {
     loading: 'Lettura della libreria…',
