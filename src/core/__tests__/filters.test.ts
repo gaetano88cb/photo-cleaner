@@ -5,6 +5,7 @@ import {
   applyFilter,
   countByKind,
   formatDuration,
+  groupByMonth,
   monthKey,
   parseMonthKey,
   parseMonthParam,
@@ -84,6 +85,18 @@ describe('summarizeMonths', () => {
     const sorted = new Set(['m0', 'm1', 'm2', 'm3']);
     const [may] = summarizeMonths(many, 'all', (id) => sorted.has(id));
     expect(may.preview).toEqual(['m4', 'm5', 'm6', 'm7', 'm0']);
+  });
+});
+
+describe('groupByMonth', () => {
+  it('keeps item order, months by first appearance, undated last', () => {
+    const groups = groupByMonth([items[4], ...items]);
+    expect(groups.map((g) => [g.month, g.items.map((i) => i.id)])).toEqual([
+      ['2026-03', ['p1', 'v1']],
+      ['2026-02', ['s1']],
+      ['2025-12', ['p2']],
+      ['unknown', ['p3', 'p3']],
+    ]);
   });
 });
 

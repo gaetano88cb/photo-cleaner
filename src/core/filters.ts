@@ -83,6 +83,28 @@ export function summarizeMonths(
   });
 }
 
+export type MonthGroup<T> = { month: string; items: T[] };
+
+/**
+ * Splits items into calendar months, keeping their order: months come in the order their first
+ * item appears (newest first for a library sorted by date), with undated items last.
+ */
+export function groupByMonth<T extends LibraryItem>(items: readonly T[]): MonthGroup<T>[] {
+  const groups = new Map<string, MonthGroup<T>>();
+  for (const item of items) {
+    const month = monthKey(item.creationTime);
+    let group = groups.get(month);
+    if (!group) {
+      group = { month, items: [] };
+      groups.set(month, group);
+    }
+    group.items.push(item);
+  }
+  const unknown = groups.get('unknown');
+  groups.delete('unknown');
+  return unknown ? [...groups.values(), unknown] : [...groups.values()];
+}
+
 export function countByKind(items: readonly LibraryItem[]): Record<KindFilter, number> {
   const counts: Record<KindFilter, number> = { all: 0, photo: 0, video: 0, screenshot: 0 };
   for (const item of items) {

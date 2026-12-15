@@ -120,6 +120,13 @@ export const en = {
     },
     monthEmptyTitle: 'Nothing from this month',
     monthEmpty: 'There are no photos or videos from this month any more.',
+    toDeleteTitle: { one: '{count} to delete', other: '{count} to delete' },
+    itemCount: { one: '{count} item', other: '{count} items' },
+    inMonths: { one: 'From {count} month.', other: 'From {count} months.' },
+    keepMonth: 'Keep month',
+    deleteMonth: 'Delete month',
+    keepMonthLabel: 'Keep every item from {month}',
+    deleteMonthLabel: 'Mark every item from {month} for deletion',
     deleteButton: { one: 'Delete {count} item', other: 'Delete {count} items' },
     recentlyDeleted: 'Deleted items stay in Recently Deleted for 30 days.',
     notAllDeleted: {

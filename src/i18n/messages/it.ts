@@ -120,6 +120,13 @@ export const it: Messages = {
     },
     monthEmptyTitle: 'Niente in questo mese',
     monthEmpty: 'Non ci sono più foto o video di questo mese.',
+    toDeleteTitle: { one: '{count} da eliminare', other: '{count} da eliminare' },
+    itemCount: { one: '{count} elemento', other: '{count} elementi' },
+    inMonths: { one: 'Da {count} mese.', other: 'Da {count} mesi.' },
+    keepMonth: 'Tieni il mese',
+    deleteMonth: 'Elimina il mese',
+    keepMonthLabel: 'Tieni tutti gli elementi di {month}',
+    deleteMonthLabel: "Segna per l'eliminazione tutti gli elementi di {month}",
     deleteButton: { one: 'Elimina {count} elemento', other: 'Elimina {count} elementi' },
     recentlyDeleted: 'Gli elementi eliminati restano in Eliminati di recente per 30 giorni.',
     notAllDeleted: {

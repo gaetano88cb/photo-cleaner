@@ -34,6 +34,9 @@ jest.mock('expo-router', () => ({
   Stack: { Screen: () => null },
   useLocalSearchParams: () => mockParams,
 }));
+jest.mock('react-native-safe-area-context', () => ({
+  useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
+}));
 jest.mock('@/state/LibraryContext', () => ({
   useLibraryContext: () =>
     jest.requireActual<typeof import('react')>('react').use(mockLibraryContext),
@@ -107,6 +110,20 @@ describe('ReviewScreen', () => {
     await waitFor(() => expect(mockBack).toHaveBeenCalled());
     expect(mockRequestDelete).toHaveBeenCalledWith(['a']);
     expect(mockAfterDelete).toHaveBeenCalledWith(['a']);
+  });
+
+  it('keeps a whole month in one tap, and can mark it again', async () => {
+    await render(<Harness initial={marked('a', 'b')} />);
+    expect(screen.getByRole('header', { name: '2 to delete' })).toBeOnTheScreen();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Keep every item from No date' }));
+    expect(screen.getByText('Delete 0 items')).toBeOnTheScreen();
+    expect(screen.getAllByRole('button', { name: 'Kept. Tap to delete' })).toHaveLength(2);
+
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'Mark every item from No date for deletion' }),
+    );
+    expect(screen.getByText('Delete 2 items')).toBeOnTheScreen();
   });
 
   it('keeps items marked and explains when Photos does not delete them', async () => {

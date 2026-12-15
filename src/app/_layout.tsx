@@ -70,7 +70,14 @@ function Screens() {
           name="filters"
           options={{ title: t('screens.filter'), presentation: 'modal' }}
         />
-        <Stack.Screen name="review" options={{ title: t('screens.review') }} />
+        <Stack.Screen
+          name="review"
+          options={{
+            title: t('screens.review'),
+            headerShadowVisible: false,
+            headerStyle: { backgroundColor: COLORS.background },
+          }}
+        />
       </Stack>
     </>
   );
