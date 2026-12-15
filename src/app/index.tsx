@@ -1,25 +1,42 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { presentPermissionsPicker } from 'expo-media-library';
-import { LinearGradient } from 'expo-linear-gradient';
-import { router, type Href } from 'expo-router';
-import { useMemo, type ComponentProps } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { router } from 'expo-router';
+import { useMemo, useState, type ComponentProps } from 'react';
+import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { MonthCard } from '@/components/dashboard/MonthCard';
+import { NextUpDeck } from '@/components/dashboard/NextUpDeck';
 import { LibraryGate } from '@/components/LibraryGate';
-import { ProgressRing } from '@/components/ProgressRing';
-import { ALL_FILTER, summarizeLibrary, type MediaKind } from '@/core';
-import { kindLabel, useI18n } from '@/i18n';
+import { Thumbnail } from '@/components/Thumbnail';
+import {
+  ALL_FILTER,
+  idsMarkedForDeletion,
+  queueIds,
+  summarizeLibrary,
+  summarizeMonths,
+  type Filter,
+  type MediaKind,
+  type MonthSummary,
+} from '@/core';
+import { kindLabel, monthLabel, useI18n } from '@/i18n';
 import { useLibraryContext } from '@/state/LibraryContext';
 import { COLORS, withAlpha } from '@/theme/colors';
 import { FONTS } from '@/theme/fonts';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
 
-const KINDS: { kind: MediaKind; icon: IconName; color: string }[] = [
-  { kind: 'photo', icon: 'images', color: '#7c5cff' },
-  { kind: 'video', icon: 'videocam', color: '#ff8a00' },
-  { kind: 'screenshot', icon: 'phone-portrait', color: '#14a9c4' },
+const KINDS: { kind: MediaKind; icon: IconName }[] = [
+  { kind: 'photo', icon: 'images' },
+  { kind: 'video', icon: 'videocam' },
+  { kind: 'screenshot', icon: 'phone-portrait' },
 ];
+
+/** Months listed before "Show more". */
+const MONTHS_SHOWN = 6;
+/** Thumbnails in the "to delete" strip, before the `+N` tile. */
+const DELETE_PREVIEW = 5;
+/** On a Mac or iPad window the dashboard stays phone-width, centred. */
+const MAX_WIDTH = 640;
 
 export default function DashboardRoute() {
   return (
@@ -32,218 +49,262 @@ export default function DashboardRoute() {
 function Dashboard() {
   const { items, state, limited, setFilter } = useLibraryContext();
   const i18n = useI18n();
-  const { t, formatNumber: n } = i18n;
-  const stats = useMemo(() => summarizeLibrary(items, state), [items, state]);
-  const left = stats.unseen + stats.skipped;
-  const percent = Math.floor(stats.progress * 100);
-  const done = stats.total > 0 && left === 0;
+  const { t } = i18n;
+  const [allMonths, setAllMonths] = useState(false);
 
-  const sortKind = (kind: MediaKind | 'all') => {
-    setFilter({ ...ALL_FILTER, kind });
+  const ids = useMemo(() => items.map((item) => item.id), [items]);
+  const stats = useMemo(() => summarizeLibrary(items, state), [items, state]);
+  const nextUp = useMemo(() => queueIds(ids, state).slice(0, 3), [ids, state]);
+  const toDelete = useMemo(() => idsMarkedForDeletion(ids, state), [ids, state]);
+  const months = useMemo(
+    () => summarizeMonths(items, 'all', (id) => state.marks[id] !== undefined),
+    [items, state.marks],
+  );
+
+  const left = stats.unseen + stats.skipped;
+  const done = stats.total > 0 && left === 0;
+  const sortLabel = done
+    ? t('dashboard.allSorted')
+    : stats.sorted === 0
+      ? t('dashboard.start')
+      : t('dashboard.continue');
+
+  const sort = (filter: Filter) => {
+    setFilter(filter);
     router.push('/swipe');
   };
+  const sortAll = () => (done ? router.push('/review?show=keep') : sort(ALL_FILTER));
 
-  return (
-    <ScrollView
-      style={styles.screen}
-      contentContainerStyle={styles.content}
-      contentInsetAdjustmentBehavior="automatic"
-    >
-      <LinearGradient
-        colors={[COLORS.heroFrom, COLORS.heroTo]}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={styles.hero}
-      >
-        <View style={styles.heroTop}>
-          <ProgressRing
-            size={128}
-            strokeWidth={14}
-            total={stats.total}
-            trackColor={COLORS.heroTrack}
-            segments={[
-              { key: 'keep', count: stats.keep, color: COLORS.keep },
-              { key: 'delete', count: stats.delete, color: COLORS.delete },
-              { key: 'skip', count: stats.skipped, color: COLORS.skip },
-            ]}
-          >
-            <Text
-              style={styles.percent}
-              accessibilityRole="header"
-              accessibilityLabel={t('dashboard.percentSorted', { percent })}
-            >
-              {`${n(percent)}%`}
-            </Text>
-            <Text style={styles.percentCaption}>{t('dashboard.ringCaption')}</Text>
-          </ProgressRing>
+  const openMonth = (m: MonthSummary) =>
+    // Once a month is sorted, show its items with their choices instead.
+    m.unsorted === 0
+      ? router.push(`/review?month=${m.month}`)
+      : sort({ ...ALL_FILTER, month: m.month });
 
-          <View style={styles.heroText}>
-            <Text style={styles.eyebrow}>{t('dashboard.eyebrow')}</Text>
-            <Text style={styles.heroCount}>
-              {n(stats.sorted)}
-              <Text style={styles.heroCountTotal}> / {n(stats.total)}</Text>
-            </Text>
-            <Text style={styles.heroMuted}>{t('dashboard.sortedCaption')}</Text>
-            <View style={styles.legend}>
-              <LegendDot color={COLORS.keep} label={t('dashboard.legend.keep')} />
-              <LegendDot color={COLORS.delete} label={t('dashboard.legend.delete')} />
-              <LegendDot color={COLORS.skip} label={t('dashboard.legend.skip')} />
-            </View>
-          </View>
-        </View>
+  const hiddenMonths = Math.max(months.length - MONTHS_SHOWN, 0);
+  const shownMonths = allMonths ? months : months.slice(0, MONTHS_SHOWN);
 
+  const header = (
+    <View style={styles.header}>
+      <NextUpDeck
+        ids={nextUp}
+        badge={left > 0 ? t('dashboard.left', { count: left }) : null}
+        emptyTitle={t('dashboard.allSorted')}
+        emptyBody={t('dashboard.allSortedBody')}
+        accessibilityLabel={sortLabel}
+        onPress={sortAll}
+      />
+      {!done && (
         <Pressable
           style={({ pressed }) => [styles.primary, pressed && styles.pressed]}
-          onPress={() => sortKind('all')}
+          onPress={sortAll}
           accessibilityRole="button"
         >
-          <Ionicons
-            name={done ? 'sparkles' : 'play'}
-            size={18}
-            color={COLORS.heroFrom}
-            style={styles.primaryIcon}
-          />
-          <Text style={styles.primaryText}>
-            {done
-              ? t('dashboard.allSorted')
-              : stats.sorted === 0
-                ? t('dashboard.start')
-                : t('dashboard.continue')}
-          </Text>
-          {left > 0 && (
-            <View style={styles.pill}>
-              <Text style={styles.pillText}>{t('dashboard.left', { count: left })}</Text>
-            </View>
-          )}
-        </Pressable>
-      </LinearGradient>
-
-      <View style={styles.tiles}>
-        <StatTile
-          label={t('dashboard.tiles.keep')}
-          value={stats.keep}
-          color={COLORS.keep}
-          icon="checkmark-circle"
-          href="/review?show=keep"
-        />
-        <StatTile
-          label={t('dashboard.tiles.delete')}
-          value={stats.delete}
-          color={COLORS.delete}
-          icon="trash"
-          href="/review"
-        />
-        <StatTile
-          label={t('dashboard.tiles.skip')}
-          value={stats.skipped}
-          color={COLORS.skip}
-          icon="play-skip-forward"
-          href="/review?show=skip"
-        />
-        <StatTile
-          label={t('dashboard.tiles.unseen')}
-          value={stats.unseen}
-          color={COLORS.unseen}
-          icon="eye-off"
-          href="/swipe"
-        />
-      </View>
-
-      {stats.delete > 0 && (
-        <Pressable
-          style={({ pressed }) => [styles.delete, pressed && styles.pressed]}
-          onPress={() => router.push('/review')}
-          accessibilityRole="button"
-        >
-          <Ionicons name="trash" size={18} color="#fff" />
-          <Text style={styles.deleteText}>
-            {t('dashboard.reviewAndDelete', { count: stats.delete })}
-          </Text>
+          <Ionicons name="play" size={17} color={COLORS.onNight} />
+          <Text style={styles.primaryText}>{sortLabel}</Text>
         </Pressable>
       )}
 
-      <Text style={styles.section} accessibilityRole="header">
-        {t('dashboard.byType')}
-      </Text>
-      <View style={styles.list}>
-        {KINDS.filter(({ kind }) => stats.byKind[kind].total > 0).map(({ kind, icon, color }) => {
-          const { total, left: kindLeft } = stats.byKind[kind];
-          return (
-            <Pressable
-              key={kind}
-              style={({ pressed }) => [styles.row, pressed && styles.pressed]}
-              onPress={() =>
-                // Once every item of a type is sorted, show them with their choices instead.
-                kindLeft === 0 ? router.push(`/review?kind=${kind}`) : sortKind(kind)
-              }
-              accessibilityRole="button"
-              accessibilityHint={
-                kindLeft === 0 ? t('dashboard.kindHintSorted') : t('dashboard.kindHintSort')
-              }
-            >
-              <View style={[styles.rowIcon, { backgroundColor: withAlpha(color, 0.14) }]}>
-                <Ionicons name={icon} size={20} color={color} />
-              </View>
-              <View style={styles.rowBody}>
-                <View style={styles.rowHeader}>
-                  <Text style={styles.rowLabel}>{kindLabel(i18n, kind)}</Text>
-                  <Text style={styles.rowDetail}>
-                    {kindLeft === 0
-                      ? t('dashboard.kindAllSorted', { count: total })
-                      : t('dashboard.kindLeft', { left: kindLeft, total })}
-                  </Text>
-                </View>
-                <View style={styles.rowTrack}>
-                  <View
-                    style={[
-                      styles.rowFill,
-                      { backgroundColor: color, width: `${((total - kindLeft) / total) * 100}%` },
-                    ]}
-                  />
-                </View>
-              </View>
-              <Ionicons name="chevron-forward" size={18} color={COLORS.unseen} />
-            </Pressable>
-          );
-        })}
-      </View>
+      <ProgressCard stats={stats} onSortKind={(kind) => sort({ ...ALL_FILTER, kind })} />
 
+      {toDelete.length > 0 && <DeleteCard ids={toDelete} />}
+
+      {months.length > 0 && (
+        <Text style={styles.section} accessibilityRole="header">
+          {t('dashboard.months')}
+        </Text>
+      )}
+    </View>
+  );
+
+  const footer = (
+    <View style={styles.footer}>
+      {hiddenMonths > 0 && (
+        <Pressable
+          onPress={() => setAllMonths((v) => !v)}
+          style={({ pressed }) => [styles.more, pressed && styles.pressed]}
+          accessibilityRole="button"
+        >
+          <Text style={styles.moreText}>
+            {allMonths
+              ? t('dashboard.showFewerMonths')
+              : t('dashboard.showAllMonths', { count: hiddenMonths })}
+          </Text>
+        </Pressable>
+      )}
       {limited && (
         <Pressable onPress={() => void presentPermissionsPicker(['photo', 'video'])}>
           <Text style={styles.link}>{t('library.limited')}</Text>
         </Pressable>
       )}
-    </ScrollView>
+    </View>
+  );
+
+  return (
+    <FlatList
+      style={styles.screen}
+      contentContainerStyle={styles.content}
+      contentInsetAdjustmentBehavior="automatic"
+      data={shownMonths}
+      keyExtractor={(m) => m.month}
+      ListHeaderComponent={header}
+      ListFooterComponent={footer}
+      ItemSeparatorComponent={MonthGap}
+      renderItem={({ item: m }) => (
+        <MonthCard summary={m} label={monthLabel(i18n, m.month)} onPress={() => openMonth(m)} />
+      )}
+    />
   );
 }
 
-function LegendDot({ color, label }: { color: string; label: string }) {
+function MonthGap() {
+  return <View style={styles.monthGap} />;
+}
+
+type ProgressCardProps = {
+  stats: ReturnType<typeof summarizeLibrary>;
+  onSortKind: (kind: MediaKind) => void;
+};
+
+/** How far along the library is: one bar split by choice, then shortcuts by type. */
+function ProgressCard({ stats, onSortKind }: ProgressCardProps) {
+  const i18n = useI18n();
+  const { t, formatNumber: n } = i18n;
+  const percent = Math.floor(stats.progress * 100);
+  const segments = [
+    { key: 'keep', count: stats.keep, color: COLORS.keep },
+    { key: 'delete', count: stats.delete, color: COLORS.delete },
+    { key: 'skip', count: stats.skipped, color: COLORS.skip },
+    { key: 'unseen', count: stats.unseen, color: COLORS.track },
+  ].filter((s) => s.count > 0);
+  const kinds = KINDS.filter(({ kind }) => stats.byKind[kind].total > 0);
+
   return (
-    <View style={styles.legendItem}>
-      <View style={[styles.legendDot, { backgroundColor: color }]} />
-      <Text style={styles.legendText}>{label}</Text>
+    <View style={styles.card}>
+      <View style={styles.cardHeader}>
+        <Text
+          style={styles.cardTitle}
+          accessibilityRole="header"
+          accessibilityLabel={t('dashboard.percentSorted', { percent })}
+        >
+          {t('dashboard.progressTitle', { percent: n(percent) })}
+        </Text>
+        <Text style={styles.muted}>
+          {t('dashboard.progressDetail', { sorted: stats.sorted, total: stats.total })}
+        </Text>
+      </View>
+      <View style={styles.bar}>
+        {segments.map((s) => (
+          <View key={s.key} style={{ flex: s.count, backgroundColor: s.color }} />
+        ))}
+      </View>
+      <View style={styles.chips}>
+        <Chip
+          color={COLORS.keep}
+          text={t('dashboard.chips.keep', { count: stats.keep })}
+          label={t('dashboard.chipLabel.keep', { count: stats.keep })}
+          onPress={() => router.push('/review?show=keep')}
+        />
+        <Chip
+          color={COLORS.skip}
+          text={t('dashboard.chips.skip', { count: stats.skipped })}
+          label={t('dashboard.chipLabel.skip', { count: stats.skipped })}
+          onPress={() => router.push('/review?show=skip')}
+        />
+      </View>
+
+      {kinds.length > 1 && (
+        <>
+          <Text style={styles.subhead}>{t('dashboard.sortOnly')}</Text>
+          <View style={styles.chips}>
+            {kinds.map(({ kind, icon }) => {
+              const kindLeft = stats.byKind[kind].left;
+              return (
+                <Pressable
+                  key={kind}
+                  style={({ pressed }) => [styles.kind, pressed && styles.pressed]}
+                  onPress={() =>
+                    // Once every item of a type is sorted, show them with their choices instead.
+                    kindLeft === 0 ? router.push(`/review?kind=${kind}`) : onSortKind(kind)
+                  }
+                  accessibilityRole="button"
+                  accessibilityHint={
+                    kindLeft === 0 ? t('dashboard.kindHintSorted') : t('dashboard.kindHintSort')
+                  }
+                >
+                  <Ionicons name={icon} size={15} color={COLORS.accent} />
+                  <Text style={styles.kindText}>{kindLabel(i18n, kind)}</Text>
+                  {kindLeft === 0 ? (
+                    <Ionicons name="checkmark-circle" size={15} color={COLORS.keep} />
+                  ) : (
+                    <Text style={styles.kindCount}>{n(kindLeft)}</Text>
+                  )}
+                </Pressable>
+              );
+            })}
+          </View>
+        </>
+      )}
     </View>
   );
 }
 
-type StatTileProps = { label: string; value: number; color: string; icon: IconName; href: Href };
+type ChipProps = { color: string; text: string; label: string; onPress: () => void };
 
-function StatTile({ label, value, color, icon, href }: StatTileProps) {
-  const { t, formatNumber } = useI18n();
+function Chip({ color, text, label, onPress }: ChipProps) {
   return (
     <Pressable
-      style={({ pressed }) => [styles.tile, pressed && styles.pressed]}
-      onPress={() => router.push(href)}
+      style={({ pressed }) => [styles.chip, pressed && styles.pressed]}
+      onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={t('dashboard.tileLabel', { label, value })}
+      accessibilityLabel={label}
     >
-      <View style={[styles.tileIcon, { backgroundColor: withAlpha(color, 0.15) }]}>
-        <Ionicons name={icon} size={20} color={color} />
-      </View>
-      <Text style={styles.tileValue}>{formatNumber(value)}</Text>
-      <Text style={styles.tileLabel}>{label}</Text>
-      <View style={[styles.tileAccent, { backgroundColor: color }]} />
+      <View style={[styles.dot, { backgroundColor: color }]} />
+      <Text style={styles.chipText}>{text}</Text>
     </Pressable>
+  );
+}
+
+/** The items marked for deletion, as a strip of thumbnails, with the way to review them. */
+function DeleteCard({ ids }: { ids: readonly string[] }) {
+  const { t } = useI18n();
+  const shown = ids.slice(0, ids.length > DELETE_PREVIEW + 1 ? DELETE_PREVIEW : DELETE_PREVIEW + 1);
+  const more = ids.length - shown.length;
+  return (
+    <View style={styles.card}>
+      <View style={styles.cardHeader}>
+        <Text style={styles.cardTitle}>{t('dashboard.toDelete', { count: ids.length })}</Text>
+        <Text style={styles.muted}>{t('dashboard.notDeletedYet')}</Text>
+      </View>
+      <View style={styles.strip}>
+        {shown.map((id) => (
+          <View key={id} style={styles.stripTile}>
+            <Thumbnail id={id} style={StyleSheet.absoluteFill} />
+            <View style={styles.stripTint} />
+          </View>
+        ))}
+        {more > 0 && (
+          <View style={[styles.stripTile, styles.stripMore]}>
+            <Text style={styles.stripMoreText}>{t('dashboard.more', { count: more })}</Text>
+          </View>
+        )}
+        {/* Keeps tiles square when there are only a few. */}
+        {Array.from(
+          { length: Math.max(DELETE_PREVIEW + 1 - shown.length - (more > 0 ? 1 : 0), 0) },
+          (_, i) => (
+            <View key={`spacer-${i}`} style={styles.stripSpacer} />
+          ),
+        )}
+      </View>
+      <Pressable
+        style={({ pressed }) => [styles.delete, pressed && styles.pressed]}
+        onPress={() => router.push('/review')}
+        accessibilityRole="button"
+      >
+        <Ionicons name="trash" size={17} color="#fff" />
+        <Text style={styles.deleteText}>{t('dashboard.reviewAndDelete')}</Text>
+      </Pressable>
+    </View>
   );
 }
 
@@ -251,115 +312,126 @@ const CARD_SHADOW = '0px 6px 20px rgba(28, 23, 69, 0.07)';
 
 const styles = StyleSheet.create({
   screen: { backgroundColor: COLORS.background },
-  content: { padding: 16, gap: 14, paddingBottom: 48 },
-
-  hero: {
-    borderRadius: 28,
-    padding: 20,
-    gap: 20,
-    boxShadow: '0px 12px 28px rgba(75, 59, 196, 0.35)',
+  content: {
+    padding: 16,
+    paddingBottom: 48,
+    width: '100%',
+    maxWidth: MAX_WIDTH,
+    alignSelf: 'center',
   },
-  heroTop: { flexDirection: 'row', alignItems: 'center', gap: 18 },
-  percent: { fontFamily: FONTS.display, fontSize: 34, color: COLORS.heroText, lineHeight: 38 },
-  percentCaption: { fontFamily: FONTS.bodySemiBold, fontSize: 13, color: COLORS.heroMuted },
-  heroText: { flex: 1, gap: 2 },
-  eyebrow: {
-    fontFamily: FONTS.bodyBold,
-    fontSize: 11,
-    letterSpacing: 1.4,
-    color: COLORS.heroMuted,
-    marginBottom: 4,
-  },
-  heroCount: { fontFamily: FONTS.display, fontSize: 30, color: COLORS.heroText },
-  heroCountTotal: { fontFamily: FONTS.displayBold, fontSize: 20, color: COLORS.heroMuted },
-  heroMuted: { fontFamily: FONTS.body, fontSize: 14, color: COLORS.heroMuted },
-  legend: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 10 },
-  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  legendDot: { width: 8, height: 8, borderRadius: 4 },
-  legendText: { fontFamily: FONTS.bodySemiBold, fontSize: 12, color: COLORS.heroText },
+  header: { gap: 14, marginBottom: 12 },
+  footer: { gap: 14, marginTop: 14 },
+  monthGap: { height: 12 },
+  pressed: { opacity: 0.75, transform: [{ scale: 0.98 }] },
 
   primary: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: COLORS.surface,
+    justifyContent: 'center',
+    gap: 10,
+    backgroundColor: COLORS.night,
     borderRadius: 18,
-    paddingVertical: 14,
-    paddingHorizontal: 18,
+    paddingVertical: 16,
+    boxShadow: `0px 10px 24px ${withAlpha(COLORS.night, 0.28)}`,
   },
-  primaryIcon: { marginRight: 10 },
-  primaryText: { flex: 1, fontFamily: FONTS.bodyBold, fontSize: 17, color: COLORS.heroFrom },
-  pill: {
-    backgroundColor: withAlpha(COLORS.heroTo, 0.12),
-    borderRadius: 999,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-  },
-  pillText: { fontFamily: FONTS.bodyBold, fontSize: 13, color: COLORS.heroTo },
-  pressed: { opacity: 0.75, transform: [{ scale: 0.98 }] },
+  primaryText: { fontFamily: FONTS.bodyBold, fontSize: 17, color: COLORS.onNight },
 
-  tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-  tile: {
-    flexBasis: '47%',
-    flexGrow: 1,
+  card: {
     backgroundColor: COLORS.surface,
     borderRadius: 22,
     padding: 16,
-    paddingTop: 20,
-    overflow: 'hidden',
     boxShadow: CARD_SHADOW,
   },
-  tileIcon: {
+  cardHeader: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  cardTitle: { fontFamily: FONTS.displayBold, fontSize: 21, color: COLORS.text },
+  muted: { fontFamily: FONTS.body, fontSize: 13, color: COLORS.textMuted },
+  bar: {
+    flexDirection: 'row',
+    gap: 2,
+    height: 12,
+    borderRadius: 6,
+    overflow: 'hidden',
+    backgroundColor: COLORS.track,
+    marginTop: 12,
+  },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 },
+  chip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: COLORS.background,
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
+  dot: { width: 8, height: 8, borderRadius: 4 },
+  chipText: { fontFamily: FONTS.bodySemiBold, fontSize: 13, color: COLORS.text },
+  subhead: {
+    fontFamily: FONTS.bodySemiBold,
+    fontSize: 13,
+    color: COLORS.textMuted,
+    marginTop: 16,
+  },
+  kind: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+  },
+  kindText: { fontFamily: FONTS.bodySemiBold, fontSize: 13, color: COLORS.text },
+  kindCount: { fontFamily: FONTS.bodyBold, fontSize: 13, color: COLORS.accent },
+
+  strip: { flexDirection: 'row', gap: 6, marginVertical: 12 },
+  stripTile: { flex: 1, aspectRatio: 1, borderRadius: 10, overflow: 'hidden' },
+  stripTint: {
     position: 'absolute',
-    top: 14,
-    right: 14,
-    width: 36,
-    height: 36,
-    borderRadius: 12,
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    backgroundColor: withAlpha(COLORS.delete, 0.16),
+  },
+  stripMore: {
+    backgroundColor: withAlpha(COLORS.delete, 0.12),
     alignItems: 'center',
     justifyContent: 'center',
   },
-  tileValue: { fontFamily: FONTS.display, fontSize: 30, color: COLORS.text },
-  tileLabel: { fontFamily: FONTS.bodySemiBold, fontSize: 14, color: COLORS.textMuted },
-  tileAccent: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 4, opacity: 0.85 },
-
+  stripMoreText: { fontFamily: FONTS.display, fontSize: 15, color: COLORS.delete },
+  stripSpacer: { flex: 1 },
   delete: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
     backgroundColor: COLORS.delete,
-    borderRadius: 18,
-    paddingVertical: 15,
-    boxShadow: `0px 8px 20px ${withAlpha(COLORS.delete, 0.3)}`,
+    borderRadius: 16,
+    paddingVertical: 14,
   },
   deleteText: { fontFamily: FONTS.bodyBold, fontSize: 16, color: '#fff' },
 
-  section: { fontFamily: FONTS.displayBold, fontSize: 22, color: COLORS.text, marginTop: 10 },
-  list: {
-    backgroundColor: COLORS.surface,
-    borderRadius: 22,
-    paddingVertical: 4,
-    boxShadow: CARD_SHADOW,
+  section: { fontFamily: FONTS.displayBold, fontSize: 22, color: COLORS.text, marginTop: 8 },
+  more: {
+    alignSelf: 'center',
+    paddingHorizontal: 18,
+    paddingVertical: 10,
+    borderRadius: 999,
+    backgroundColor: withAlpha(COLORS.accent, 0.1),
   },
-  row: { flexDirection: 'row', alignItems: 'center', padding: 14, gap: 12 },
-  rowIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  rowBody: { flex: 1, gap: 8 },
-  rowHeader: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },
-  rowLabel: { fontFamily: FONTS.bodyBold, fontSize: 16, color: COLORS.text },
-  rowDetail: { fontFamily: FONTS.body, fontSize: 13, color: COLORS.textMuted },
-  rowTrack: { height: 6, borderRadius: 3, backgroundColor: COLORS.track, overflow: 'hidden' },
-  rowFill: { height: 6, borderRadius: 3 },
+  moreText: { fontFamily: FONTS.bodyBold, fontSize: 14, color: COLORS.accent },
   link: {
     fontFamily: FONTS.bodySemiBold,
     fontSize: 15,
-    color: COLORS.heroTo,
+    color: COLORS.accent,
     textAlign: 'center',
-    marginTop: 8,
   },
 });

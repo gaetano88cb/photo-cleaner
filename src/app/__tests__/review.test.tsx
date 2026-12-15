@@ -17,7 +17,7 @@ const mockRequestDelete = jest.fn<(ids: readonly string[]) => Promise<void>>();
 let mockStillThere = new Set<string>();
 const mockBack = jest.fn();
 const mockPush = jest.fn();
-let mockParams: { show?: string; kind?: string } = {};
+let mockParams: { show?: string; kind?: string; month?: string } = {};
 const mockAfterDelete = jest.fn();
 const mockLibraryContext = createContext<object>({});
 
@@ -190,6 +190,21 @@ describe('ReviewScreen', () => {
     await fireEvent.press(deleted);
     expect(screen.getAllByRole('button', { name: 'Kept. Tap to delete' })).toHaveLength(3);
     expect(screen.queryByText(/marked for deletion · Review/)).toBeNull();
+  });
+
+  it('lists every item of a month (undated ones here) with its choice', async () => {
+    mockParams = { month: 'unknown' };
+    const initial = apply(
+      { type: 'decide', id: 'a', decision: 'keep' },
+      { type: 'decide', id: 'v', decision: 'delete' },
+    );
+    await render(<Harness initial={initial} />);
+
+    expect(screen.getByRole('button', { name: 'Kept. Tap to delete' })).toBeOnTheScreen();
+    expect(
+      screen.getByRole('button', { name: 'Marked for deletion. Tap to keep' }),
+    ).toBeOnTheScreen();
+    expect(screen.queryByText(/^Delete/)).toBeNull();
   });
 
   it('shows an empty state for each group', async () => {
