@@ -22,6 +22,8 @@ export type Translator = {
   formatNumber: (value: number) => string;
   /** A calendar month, e.g. `March 2026` or `Marzo 2026`. `month` is 1 to 12. */
   formatMonth: (year: number, month: number) => string;
+  /** A month's short name for a calendar, e.g. `Jan` or `Gen`. `month` is 1 to 12. */
+  formatMonthShort: (month: number) => string;
   /** A day with a short month, e.g. `Nov 14, 2026` or `14 nov 2026`, from epoch milliseconds. */
   formatDate: (time: number) => string;
 };
@@ -126,5 +128,16 @@ export function createTranslator(language: Language, locale: string = language):
   }
   const formatDate = (time: number) => dateFormat.format(new Date(time));
 
-  return { language, locale, t, formatNumber, formatMonth, formatDate };
+  let shortMonthFormat: Intl.DateTimeFormat;
+  try {
+    shortMonthFormat = new Intl.DateTimeFormat(locale, { month: 'short' });
+  } catch {
+    shortMonthFormat = new Intl.DateTimeFormat(language, { month: 'short' });
+  }
+  const formatMonthShort = (month: number) => {
+    const text = shortMonthFormat.format(new Date(2000, month - 1, 1)).replace(/\.$/, '');
+    return text.charAt(0).toLocaleUpperCase(locale) + text.slice(1);
+  };
+
+  return { language, locale, t, formatNumber, formatMonth, formatMonthShort, formatDate };
 }
