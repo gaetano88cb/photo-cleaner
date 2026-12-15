@@ -82,6 +82,29 @@ export function queueIds(ids: readonly string[], state: MarksState): string[] {
   return [...fresh, ...later];
 }
 
+export type RecentChoice = { id: string; action: SwipeAction };
+
+/**
+ * The last `limit` items among `ids` that were sorted or skipped, oldest first, with what was
+ * chosen. Undo takes an item off this list, since it follows the undo history.
+ */
+export function recentChoices(
+  ids: readonly string[],
+  state: MarksState,
+  limit: number,
+): RecentChoice[] {
+  const present = new Set(ids);
+  const seen = new Set<string>();
+  const recent: RecentChoice[] = [];
+  for (let i = state.history.length - 1; i >= 0 && recent.length < limit; i--) {
+    const id = state.history[i];
+    if (!present.has(id) || seen.has(id)) continue;
+    seen.add(id);
+    recent.unshift({ id, action: state.marks[id] ?? 'skip' });
+  }
+  return recent;
+}
+
 /** Ids marked for deletion that are still in the library, in library order. */
 export function idsMarkedForDeletion(ids: readonly string[], state: MarksState): string[] {
   return ids.filter((id) => state.marks[id] === 'delete');

@@ -1,4 +1,6 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import type { ComponentProps } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, {
   interpolate,
   interpolateColor,
@@ -9,8 +11,11 @@ import Animated, {
 import type { SwipeAction } from '@/core';
 import { useI18n } from '@/i18n';
 import { ACTION_COLORS } from '@/theme/actionColors';
+import { COLORS, withAlpha } from '@/theme/colors';
 
 import type { ActionProgress } from './SwipeCard';
+
+type IconName = ComponentProps<typeof Ionicons>['name'];
 
 type Props = {
   progress: ActionProgress;
@@ -20,103 +25,106 @@ type Props = {
   onUndo: () => void;
 };
 
+/** Undo, delete, skip and keep. Delete and keep are the big ones; each grows as its swipe nears. */
 export function ActionBar({ progress, canUndo, disabled, onAction, onUndo }: Props) {
   const { t } = useI18n();
   return (
     <View style={styles.bar}>
       <ActionButton
-        symbol="✕"
-        caption={t('actions.delete')}
+        icon="arrow-undo"
+        label={t('actions.undo')}
+        color={COLORS.textMuted}
+        disabled={!canUndo}
+        onPress={onUndo}
+      />
+      <ActionButton
+        icon="close"
+        label={t('actions.delete')}
         color={ACTION_COLORS.delete}
         progress={progress.delete}
         disabled={disabled}
         onPress={() => onAction('delete')}
+        big
       />
       <ActionButton
-        symbol="↶"
-        caption={t('actions.undo')}
-        color="#8e8e93"
-        disabled={!canUndo}
-        onPress={onUndo}
-        small
-      />
-      <ActionButton
-        symbol="↑"
-        caption={t('actions.skip')}
+        icon="arrow-up"
+        label={t('actions.skip')}
         color={ACTION_COLORS.skip}
         progress={progress.skip}
         disabled={disabled}
         onPress={() => onAction('skip')}
-        small
       />
       <ActionButton
-        symbol="✓"
-        caption={t('actions.keep')}
+        icon="checkmark"
+        label={t('actions.keep')}
         color={ACTION_COLORS.keep}
         progress={progress.keep}
         disabled={disabled}
         onPress={() => onAction('keep')}
+        big
       />
     </View>
   );
 }
 
 type ActionButtonProps = {
-  symbol: string;
-  caption: string;
+  icon: IconName;
+  label: string;
   color: string;
-  /** When set, the button fills with its color as this goes from 0 to 1. */
+  /** When set, the button grows (and a small one fills with its color) as this goes 0 to 1. */
   progress?: SharedValue<number>;
   disabled: boolean;
   onPress: () => void;
-  small?: boolean;
+  /** Big buttons are filled with their color; small ones are white with a colored icon. */
+  big?: boolean;
 };
 
-function ActionButton({
-  symbol,
-  caption,
-  color,
-  progress,
-  disabled,
-  onPress,
-  small,
-}: ActionButtonProps) {
-  const size = small ? 52 : 68;
+function ActionButton({ icon, label, color, progress, disabled, onPress, big }: ActionButtonProps) {
+  const size = big ? 72 : 52;
 
   const circleStyle = useAnimatedStyle(() => {
     const p = progress?.get() ?? 0;
     return {
-      backgroundColor: interpolateColor(p, [0, 1], ['transparent', color]),
-      transform: [{ scale: interpolate(p, [0, 1], [1, 1.18]) }],
+      backgroundColor: big ? color : interpolateColor(p, [0, 1], [COLORS.surface, color]),
+      transform: [{ scale: interpolate(p, [0, 1], [1, 1.15]) }],
     };
   });
-  const symbolStyle = useAnimatedStyle(() => ({
-    color: interpolateColor(progress?.get() ?? 0, [0, 1], [color, '#ffffff']),
-  }));
+  // The small icon turns white once its circle fills.
+  const whiteIconStyle = useAnimatedStyle(() => ({ opacity: progress?.get() ?? 0 }));
 
   return (
     <Pressable
       onPress={onPress}
       disabled={disabled}
       accessibilityRole="button"
-      accessibilityLabel={caption}
+      accessibilityLabel={label}
+      hitSlop={6}
       style={({ pressed }) => [
-        styles.item,
-        (pressed || disabled) && { opacity: disabled ? 0.3 : 0.7 },
+        (pressed || disabled) && { opacity: disabled ? 0.35 : 0.75 },
+        pressed && { transform: [{ scale: 0.94 }] },
       ]}
     >
       <Animated.View
         style={[
           styles.circle,
-          { width: size, height: size, borderRadius: size / 2, borderColor: color },
+          {
+            width: size,
+            height: size,
+            borderRadius: size / 2,
+            boxShadow: big
+              ? `0px 10px 22px ${withAlpha(color, 0.35)}`
+              : '0px 6px 16px rgba(28, 23, 69, 0.12)',
+          },
           circleStyle,
         ]}
       >
-        <Animated.Text style={[styles.symbol, { fontSize: small ? 22 : 30 }, symbolStyle]}>
-          {symbol}
-        </Animated.Text>
+        <Ionicons name={icon} size={big ? 34 : 22} color={big ? '#fff' : color} />
+        {!big && progress && (
+          <Animated.View style={[StyleSheet.absoluteFill, styles.center, whiteIconStyle]}>
+            <Ionicons name={icon} size={22} color="#fff" />
+          </Animated.View>
+        )}
       </Animated.View>
-      <Text style={[styles.caption, { color }]}>{caption}</Text>
     </Pressable>
   );
 }
@@ -124,17 +132,12 @@ function ActionButton({
 const styles = StyleSheet.create({
   bar: {
     flexDirection: 'row',
-    alignItems: 'flex-end',
-    justifyContent: 'center',
-    gap: 20,
-    paddingVertical: 16,
-  },
-  item: { alignItems: 'center', gap: 6 },
-  circle: {
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 2,
+    gap: 18,
+    paddingTop: 10,
+    paddingBottom: 14,
   },
-  symbol: { fontWeight: '700' },
-  caption: { fontSize: 12, fontWeight: '600' },
+  circle: { alignItems: 'center', justifyContent: 'center' },
+  center: { alignItems: 'center', justifyContent: 'center' },
 });

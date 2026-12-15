@@ -1,4 +1,5 @@
-import { useImperativeHandle, type Ref } from 'react';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { useImperativeHandle, type ComponentProps, type Ref } from 'react';
 import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, {
@@ -16,6 +17,8 @@ import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets';
 import type { LibraryItem, SwipeAction } from '@/core';
 import { useI18n } from '@/i18n';
 import { ACTION_COLORS } from '@/theme/actionColors';
+import { COLORS, withAlpha } from '@/theme/colors';
+import { FONTS } from '@/theme/fonts';
 
 import { MediaView } from './MediaView';
 
@@ -46,7 +49,7 @@ const MAX_VEIL_OPACITY = 0.35;
 
 export function SwipeCard({ item, progress, onAction, ref }: Props) {
   const { id } = item;
-  const { t } = useI18n();
+  const { formatDate } = useI18n();
   const { width, height } = useWindowDimensions();
   const thresholdX = width * 0.3;
   const thresholdY = height * 0.15;
@@ -164,16 +167,23 @@ export function SwipeCard({ item, progress, onAction, ref }: Props) {
   return (
     <GestureDetector gesture={pan}>
       <Animated.View style={[styles.card, cardStyle]}>
-        <MediaView item={item} playVideo />
-        <Veil action="keep" progress={progress.keep} />
-        <Veil action="delete" progress={progress.delete} />
-        <Veil action="skip" progress={progress.skip} />
-        <Border action="keep" progress={progress.keep} />
-        <Border action="delete" progress={progress.delete} />
-        <Border action="skip" progress={progress.skip} />
-        <Label text={t('stamps.keep')} action="keep" progress={progress.keep} rotate={-15} />
-        <Label text={t('stamps.delete')} action="delete" progress={progress.delete} rotate={15} />
-        <Label text={t('stamps.skip')} action="skip" progress={progress.skip} rotate={0} />
+        <View style={styles.photo}>
+          <MediaView item={item} playVideo backdrop />
+          <Veil action="keep" progress={progress.keep} />
+          <Veil action="delete" progress={progress.delete} />
+          <Veil action="skip" progress={progress.skip} />
+          <Border action="keep" progress={progress.keep} />
+          <Border action="delete" progress={progress.delete} />
+          <Border action="skip" progress={progress.skip} />
+          {item.creationTime !== null && (
+            <View style={styles.date}>
+              <Text style={styles.dateText}>{formatDate(item.creationTime)}</Text>
+            </View>
+          )}
+          <ActionBadge action="keep" progress={progress.keep} />
+          <ActionBadge action="delete" progress={progress.delete} />
+          <ActionBadge action="skip" progress={progress.skip} />
+        </View>
       </Animated.View>
     </GestureDetector>
   );
@@ -206,75 +216,105 @@ function Border({ action, progress }: OverlayProps) {
   );
 }
 
-/** A stamp naming the action, like KEEP or DELETE. */
-function Label({
-  text,
-  action,
-  progress,
-  rotate,
-}: OverlayProps & { text: string; rotate: number }) {
-  const color = ACTION_COLORS[action];
+const BADGE_ICONS: Record<SwipeAction, ComponentProps<typeof Ionicons>['name']> = {
+  keep: 'checkmark',
+  delete: 'close',
+  skip: 'arrow-up',
+};
+
+/** A round badge with the action's icon that pops in as the action gets closer. */
+function ActionBadge({ action, progress }: OverlayProps) {
   const style = useAnimatedStyle(() => ({
     opacity: progress.get(),
-    transform: [
-      { rotate: `${rotate}deg` },
-      { scale: interpolate(progress.get(), [0, 1], [0.8, 1]) },
-    ],
+    transform: [{ scale: interpolate(progress.get(), [0, 1], [0.5, 1]) }],
   }));
   return (
     <Animated.View
       pointerEvents="none"
-      style={[styles.label, LABEL_POSITIONS[action], { borderColor: color }, style]}
+      style={[
+        styles.badge,
+        BADGE_POSITIONS[action],
+        {
+          backgroundColor: ACTION_COLORS[action],
+          boxShadow: `0px 8px 18px ${withAlpha(ACTION_COLORS[action], 0.45)}`,
+        },
+        style,
+      ]}
     >
-      <Text style={[styles.labelText, { color }]}>{text}</Text>
+      <Ionicons name={BADGE_ICONS[action]} size={36} color="#fff" />
     </Animated.View>
   );
 }
 
-/** The next item, shown still behind the active card. */
-export function NextCard({ item }: { item: LibraryItem }) {
+/**
+ * A card waiting in the deck behind the active one. `depth` 1 is right behind it, 2 behind that;
+ * each step sits a little higher and smaller, so the deck reads as a stack.
+ */
+export function NextCard({ item, depth }: { item: LibraryItem; depth: 1 | 2 }) {
   return (
-    <View style={[styles.card, styles.nextCard]}>
-      <MediaView item={item} />
+    <View
+      style={[
+        styles.card,
+        {
+          transformOrigin: 'top',
+          transform: [{ translateY: -11 * depth }, { scale: 1 - 0.05 * depth }],
+          opacity: depth === 1 ? 1 : 0.7,
+        },
+      ]}
+    >
+      <View style={styles.photo}>
+        <MediaView item={item} />
+      </View>
     </View>
   );
 }
 
+const FRAME = 6;
+const RADIUS = 28;
+
 const styles = StyleSheet.create({
   card: {
     ...StyleSheet.absoluteFill,
-    borderRadius: 20,
-    overflow: 'hidden',
-    backgroundColor: '#111',
+    borderRadius: RADIUS,
+    padding: FRAME,
+    backgroundColor: COLORS.surface,
+    boxShadow: '0px 18px 36px rgba(28, 23, 69, 0.18)',
   },
-  nextCard: {
-    transform: [{ scale: 0.95 }],
-    opacity: 0.6,
+  photo: {
+    flex: 1,
+    borderRadius: RADIUS - FRAME,
+    overflow: 'hidden',
+    backgroundColor: COLORS.night,
   },
   veil: {
     ...StyleSheet.absoluteFill,
   },
   border: {
     ...StyleSheet.absoluteFill,
-    borderRadius: 20,
+    borderRadius: RADIUS - FRAME,
   },
-  label: {
+  date: {
     position: 'absolute',
-    paddingHorizontal: 12,
-    paddingVertical: 4,
-    borderWidth: 4,
-    borderRadius: 8,
-    backgroundColor: 'rgba(255,255,255,0.7)',
+    left: 12,
+    bottom: 12,
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+    borderRadius: 999,
+    backgroundColor: 'rgba(20, 18, 43, 0.6)',
   },
-  labelText: {
-    fontSize: 32,
-    fontWeight: '800',
-    letterSpacing: 2,
+  dateText: { color: '#fff', fontFamily: FONTS.bodyBold, fontSize: 13 },
+  badge: {
+    position: 'absolute',
+    width: 68,
+    height: 68,
+    borderRadius: 34,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });
 
-const LABEL_POSITIONS = {
-  keep: { top: 32, left: 24 },
-  delete: { top: 32, right: 24 },
-  skip: { bottom: 40, alignSelf: 'center' },
+const BADGE_POSITIONS = {
+  keep: { top: 18, left: 18 },
+  delete: { top: 18, right: 18 },
+  skip: { bottom: 56, alignSelf: 'center' },
 } as const;

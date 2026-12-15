@@ -17,6 +17,8 @@ export {
   marksReducer,
   parseMarksState,
   queueIds,
+  recentChoices,
+  type RecentChoice,
   type Decision,
   type MarkCounts,
   type MarksAction,

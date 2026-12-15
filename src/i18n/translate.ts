@@ -22,6 +22,8 @@ export type Translator = {
   formatNumber: (value: number) => string;
   /** A calendar month, e.g. `March 2026` or `Marzo 2026`. `month` is 1 to 12. */
   formatMonth: (year: number, month: number) => string;
+  /** A day with a short month, e.g. `Nov 14, 2026` or `14 nov 2026`, from epoch milliseconds. */
+  formatDate: (time: number) => string;
 };
 
 /**
@@ -68,6 +70,12 @@ function lookup(messages: unknown, key: string): string | Plural | undefined {
   return undefined;
 }
 
+const DATE_OPTIONS: Intl.DateTimeFormatOptions = {
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+};
+
 /**
  * Builds the translator for a language. `locale` is the full device locale for formatting
  * (it keeps regional number styles, e.g. `de-CH`); it falls back to the language itself.
@@ -110,5 +118,13 @@ export function createTranslator(language: Language, locale: string = language):
     return text.charAt(0).toLocaleUpperCase(locale) + text.slice(1);
   };
 
-  return { language, locale, t, formatNumber, formatMonth };
+  let dateFormat: Intl.DateTimeFormat;
+  try {
+    dateFormat = new Intl.DateTimeFormat(locale, DATE_OPTIONS);
+  } catch {
+    dateFormat = new Intl.DateTimeFormat(language, DATE_OPTIONS);
+  }
+  const formatDate = (time: number) => dateFormat.format(new Date(time));
+
+  return { language, locale, t, formatNumber, formatMonth, formatDate };
 }

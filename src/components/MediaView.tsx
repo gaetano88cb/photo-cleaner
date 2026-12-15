@@ -6,18 +6,31 @@ import { useMediaUri } from '@/hooks/useMediaUri';
 import { formatDuration, type LibraryItem } from '@/core';
 import { useI18n } from '@/i18n';
 import { LIBRARY_IMAGE_CACHE, thumbnailSource } from '@/platform';
+import { FONTS } from '@/theme/fonts';
 
 type Props = {
   item: LibraryItem;
   /** Plays videos muted on a loop. Off for cards that are not on top. */
   playVideo?: boolean;
+  /** Fills the space around a photo that doesn't match the card's shape with a blurred copy. */
+  backdrop?: boolean;
 };
 
 /** Shows a photo, or a video's poster frame with the video playing over it. */
-export function MediaView({ item, playVideo = false }: Props) {
+export function MediaView({ item, playVideo = false, backdrop = false }: Props) {
   const { t } = useI18n();
   return (
     <View style={styles.container}>
+      {backdrop && (
+        <Image
+          source={thumbnailSource(item.id)}
+          cachePolicy={LIBRARY_IMAGE_CACHE}
+          style={[StyleSheet.absoluteFill, styles.backdrop]}
+          contentFit="cover"
+          blurRadius={40}
+          accessible={false}
+        />
+      )}
       <Image
         source={thumbnailSource(item.id)}
         cachePolicy={LIBRARY_IMAGE_CACHE}
@@ -66,14 +79,15 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#111',
   },
+  backdrop: { opacity: 0.7 },
   badge: {
     position: 'absolute',
-    left: 12,
+    right: 12,
     bottom: 12,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 6,
-    backgroundColor: 'rgba(0,0,0,0.6)',
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+    borderRadius: 999,
+    backgroundColor: 'rgba(20, 18, 43, 0.6)',
   },
-  badgeText: { color: '#fff', fontSize: 13, fontWeight: '600' },
+  badgeText: { color: '#fff', fontFamily: FONTS.bodyBold, fontSize: 13 },
 });

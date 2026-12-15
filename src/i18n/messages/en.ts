@@ -89,11 +89,6 @@ export const en = {
     skip: 'Skip',
     undo: 'Undo',
   },
-  stamps: {
-    keep: 'KEEP',
-    delete: 'DELETE',
-    skip: 'SKIP',
-  },
   media: {
     screenshot: 'Screenshot',
   },
