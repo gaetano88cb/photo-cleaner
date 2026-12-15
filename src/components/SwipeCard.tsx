@@ -14,6 +14,7 @@ import Animated, {
 import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets';
 
 import type { LibraryItem, SwipeAction } from '@/core';
+import { useI18n } from '@/i18n';
 import { ACTION_COLORS } from '@/theme/actionColors';
 
 import { MediaView } from './MediaView';
@@ -45,6 +46,7 @@ const MAX_VEIL_OPACITY = 0.35;
 
 export function SwipeCard({ item, progress, onAction, ref }: Props) {
   const { id } = item;
+  const { t } = useI18n();
   const { width, height } = useWindowDimensions();
   const thresholdX = width * 0.3;
   const thresholdY = height * 0.15;
@@ -169,9 +171,9 @@ export function SwipeCard({ item, progress, onAction, ref }: Props) {
         <Border action="keep" progress={progress.keep} />
         <Border action="delete" progress={progress.delete} />
         <Border action="skip" progress={progress.skip} />
-        <Label text="KEEP" action="keep" progress={progress.keep} rotate={-15} />
-        <Label text="DELETE" action="delete" progress={progress.delete} rotate={15} />
-        <Label text="SKIP" action="skip" progress={progress.skip} rotate={0} />
+        <Label text={t('stamps.keep')} action="keep" progress={progress.keep} rotate={-15} />
+        <Label text={t('stamps.delete')} action="delete" progress={progress.delete} rotate={15} />
+        <Label text={t('stamps.skip')} action="skip" progress={progress.skip} rotate={0} />
       </Animated.View>
     </GestureDetector>
   );

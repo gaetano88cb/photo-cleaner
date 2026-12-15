@@ -4,6 +4,7 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { useMediaUri } from '@/hooks/useMediaUri';
 import { formatDuration, type LibraryItem } from '@/core';
+import { useI18n } from '@/i18n';
 import { LIBRARY_IMAGE_CACHE, thumbnailSource } from '@/platform';
 
 type Props = {
@@ -14,6 +15,7 @@ type Props = {
 
 /** Shows a photo, or a video's poster frame with the video playing over it. */
 export function MediaView({ item, playVideo = false }: Props) {
+  const { t } = useI18n();
   return (
     <View style={styles.container}>
       <Image
@@ -33,7 +35,7 @@ export function MediaView({ item, playVideo = false }: Props) {
       )}
       {item.kind === 'screenshot' && (
         <View style={styles.badge}>
-          <Text style={styles.badgeText}>Screenshot</Text>
+          <Text style={styles.badgeText}>{t('media.screenshot')}</Text>
         </View>
       )}
     </View>

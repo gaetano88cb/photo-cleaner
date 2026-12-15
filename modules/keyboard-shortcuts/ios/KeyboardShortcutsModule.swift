@@ -7,6 +7,11 @@ public class KeyboardShortcutsModule: Module {
 
     View(KeyboardShortcutsView.self) {
       Events("onShortcut")
+
+      // Titles in the app's language, by action. They show in the Mac menu and overlay.
+      Prop("titles") { (view: KeyboardShortcutsView, titles: [String: String]) in
+        view.titles = titles
+      }
     }
   }
 }
@@ -16,6 +21,8 @@ public class KeyboardShortcutsModule: Module {
 /// also show up in the keyboard shortcuts overlay.
 final class KeyboardShortcutsView: ExpoView {
   let onShortcut = EventDispatcher()
+  /// Translated titles by action, set from JavaScript. The English ones below are the fallback.
+  var titles: [String: String] = [:]
 
   private struct Shortcut {
     let input: String
@@ -45,7 +52,7 @@ final class KeyboardShortcutsView: ExpoView {
   override var keyCommands: [UIKeyCommand]? {
     Self.shortcuts.map { shortcut in
       let command = UIKeyCommand(
-        title: shortcut.title,
+        title: titles[shortcut.action] ?? shortcut.title,
         action: #selector(handle(_:)),
         input: shortcut.input,
         modifierFlags: shortcut.modifiers

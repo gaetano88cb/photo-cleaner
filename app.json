@@ -36,11 +36,21 @@
       "expo-video",
       "expo-font",
       "expo-asset",
-      "./plugins/withMacCatalyst"
+      "./plugins/withMacCatalyst",
+      [
+        "expo-localization",
+        {
+          "supportedLocales": ["en", "it"]
+        }
+      ]
     ],
     "scheme": "photocleaner",
     "experiments": {
       "typedRoutes": true
+    },
+    "locales": {
+      "en": "./locales/en.json",
+      "it": "./locales/it.json"
     }
   }
 }

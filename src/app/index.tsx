@@ -7,7 +7,8 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { LibraryGate } from '@/components/LibraryGate';
 import { ProgressRing } from '@/components/ProgressRing';
-import { ALL_FILTER, kindLabel, summarizeLibrary, type MediaKind } from '@/core';
+import { ALL_FILTER, summarizeLibrary, type MediaKind } from '@/core';
+import { kindLabel, useI18n } from '@/i18n';
 import { useLibraryContext } from '@/state/LibraryContext';
 import { COLORS, withAlpha } from '@/theme/colors';
 import { FONTS } from '@/theme/fonts';
@@ -30,6 +31,8 @@ export default function DashboardRoute() {
 
 function Dashboard() {
   const { items, state, limited, setFilter } = useLibraryContext();
+  const i18n = useI18n();
+  const { t, formatNumber: n } = i18n;
   const stats = useMemo(() => summarizeLibrary(items, state), [items, state]);
   const left = stats.unseen + stats.skipped;
   const percent = Math.floor(stats.progress * 100);
@@ -67,24 +70,24 @@ function Dashboard() {
             <Text
               style={styles.percent}
               accessibilityRole="header"
-              accessibilityLabel={`${percent}% sorted`}
+              accessibilityLabel={t('dashboard.percentSorted', { percent })}
             >
-              {percent}%
+              {`${n(percent)}%`}
             </Text>
-            <Text style={styles.percentCaption}>sorted</Text>
+            <Text style={styles.percentCaption}>{t('dashboard.ringCaption')}</Text>
           </ProgressRing>
 
           <View style={styles.heroText}>
-            <Text style={styles.eyebrow}>YOUR LIBRARY</Text>
+            <Text style={styles.eyebrow}>{t('dashboard.eyebrow')}</Text>
             <Text style={styles.heroCount}>
-              {stats.sorted.toLocaleString()}
-              <Text style={styles.heroCountTotal}> / {stats.total.toLocaleString()}</Text>
+              {n(stats.sorted)}
+              <Text style={styles.heroCountTotal}> / {n(stats.total)}</Text>
             </Text>
-            <Text style={styles.heroMuted}>photos and videos sorted</Text>
+            <Text style={styles.heroMuted}>{t('dashboard.sortedCaption')}</Text>
             <View style={styles.legend}>
-              <LegendDot color={COLORS.keep} label="Kept" />
-              <LegendDot color={COLORS.delete} label="Delete" />
-              <LegendDot color={COLORS.skip} label="Skipped" />
+              <LegendDot color={COLORS.keep} label={t('dashboard.legend.keep')} />
+              <LegendDot color={COLORS.delete} label={t('dashboard.legend.delete')} />
+              <LegendDot color={COLORS.skip} label={t('dashboard.legend.skip')} />
             </View>
           </View>
         </View>
@@ -101,11 +104,15 @@ function Dashboard() {
             style={styles.primaryIcon}
           />
           <Text style={styles.primaryText}>
-            {done ? 'All sorted 🎉' : stats.sorted === 0 ? 'Start sorting' : 'Continue sorting'}
+            {done
+              ? t('dashboard.allSorted')
+              : stats.sorted === 0
+                ? t('dashboard.start')
+                : t('dashboard.continue')}
           </Text>
           {left > 0 && (
             <View style={styles.pill}>
-              <Text style={styles.pillText}>{left.toLocaleString()} left</Text>
+              <Text style={styles.pillText}>{t('dashboard.left', { count: left })}</Text>
             </View>
           )}
         </Pressable>
@@ -113,28 +120,28 @@ function Dashboard() {
 
       <View style={styles.tiles}>
         <StatTile
-          label="Kept"
+          label={t('dashboard.tiles.keep')}
           value={stats.keep}
           color={COLORS.keep}
           icon="checkmark-circle"
           href="/review?show=keep"
         />
         <StatTile
-          label="To delete"
+          label={t('dashboard.tiles.delete')}
           value={stats.delete}
           color={COLORS.delete}
           icon="trash"
           href="/review"
         />
         <StatTile
-          label="Skipped"
+          label={t('dashboard.tiles.skip')}
           value={stats.skipped}
           color={COLORS.skip}
           icon="play-skip-forward"
           href="/review?show=skip"
         />
         <StatTile
-          label="Not seen yet"
+          label={t('dashboard.tiles.unseen')}
           value={stats.unseen}
           color={COLORS.unseen}
           icon="eye-off"
@@ -150,14 +157,13 @@ function Dashboard() {
         >
           <Ionicons name="trash" size={18} color="#fff" />
           <Text style={styles.deleteText}>
-            Review and delete {stats.delete.toLocaleString()}{' '}
-            {stats.delete === 1 ? 'item' : 'items'}
+            {t('dashboard.reviewAndDelete', { count: stats.delete })}
           </Text>
         </Pressable>
       )}
 
       <Text style={styles.section} accessibilityRole="header">
-        By type
+        {t('dashboard.byType')}
       </Text>
       <View style={styles.list}>
         {KINDS.filter(({ kind }) => stats.byKind[kind].total > 0).map(({ kind, icon, color }) => {
@@ -172,9 +178,7 @@ function Dashboard() {
               }
               accessibilityRole="button"
               accessibilityHint={
-                kindLeft === 0
-                  ? `Show sorted ${kindLabel(kind).toLowerCase()}`
-                  : `Sort ${kindLabel(kind).toLowerCase()} only`
+                kindLeft === 0 ? t('dashboard.kindHintSorted') : t('dashboard.kindHintSort')
               }
             >
               <View style={[styles.rowIcon, { backgroundColor: withAlpha(color, 0.14) }]}>
@@ -182,11 +186,11 @@ function Dashboard() {
               </View>
               <View style={styles.rowBody}>
                 <View style={styles.rowHeader}>
-                  <Text style={styles.rowLabel}>{kindLabel(kind)}</Text>
+                  <Text style={styles.rowLabel}>{kindLabel(i18n, kind)}</Text>
                   <Text style={styles.rowDetail}>
                     {kindLeft === 0
-                      ? `All ${total.toLocaleString()} sorted`
-                      : `${kindLeft.toLocaleString()} left of ${total.toLocaleString()}`}
+                      ? t('dashboard.kindAllSorted', { count: total })
+                      : t('dashboard.kindLeft', { left: kindLeft, total })}
                   </Text>
                 </View>
                 <View style={styles.rowTrack}>
@@ -206,7 +210,7 @@ function Dashboard() {
 
       {limited && (
         <Pressable onPress={() => void presentPermissionsPicker(['photo', 'video'])}>
-          <Text style={styles.link}>You gave access to some items only. Choose more</Text>
+          <Text style={styles.link}>{t('library.limited')}</Text>
         </Pressable>
       )}
     </ScrollView>
@@ -225,17 +229,18 @@ function LegendDot({ color, label }: { color: string; label: string }) {
 type StatTileProps = { label: string; value: number; color: string; icon: IconName; href: Href };
 
 function StatTile({ label, value, color, icon, href }: StatTileProps) {
+  const { t, formatNumber } = useI18n();
   return (
     <Pressable
       style={({ pressed }) => [styles.tile, pressed && styles.pressed]}
       onPress={() => router.push(href)}
       accessibilityRole="button"
-      accessibilityLabel={`${label}: ${value.toLocaleString()}`}
+      accessibilityLabel={t('dashboard.tileLabel', { label, value })}
     >
       <View style={[styles.tileIcon, { backgroundColor: withAlpha(color, 0.15) }]}>
         <Ionicons name={icon} size={20} color={color} />
       </View>
-      <Text style={styles.tileValue}>{value.toLocaleString()}</Text>
+      <Text style={styles.tileValue}>{formatNumber(value)}</Text>
       <Text style={styles.tileLabel}>{label}</Text>
       <View style={[styles.tileAccent, { backgroundColor: color }]} />
     </Pressable>

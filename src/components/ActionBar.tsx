@@ -7,6 +7,7 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import type { SwipeAction } from '@/core';
+import { useI18n } from '@/i18n';
 import { ACTION_COLORS } from '@/theme/actionColors';
 
 import type { ActionProgress } from './SwipeCard';
@@ -20,11 +21,12 @@ type Props = {
 };
 
 export function ActionBar({ progress, canUndo, disabled, onAction, onUndo }: Props) {
+  const { t } = useI18n();
   return (
     <View style={styles.bar}>
       <ActionButton
         symbol="✕"
-        caption="Delete"
+        caption={t('actions.delete')}
         color={ACTION_COLORS.delete}
         progress={progress.delete}
         disabled={disabled}
@@ -32,7 +34,7 @@ export function ActionBar({ progress, canUndo, disabled, onAction, onUndo }: Pro
       />
       <ActionButton
         symbol="↶"
-        caption="Undo"
+        caption={t('actions.undo')}
         color="#8e8e93"
         disabled={!canUndo}
         onPress={onUndo}
@@ -40,7 +42,7 @@ export function ActionBar({ progress, canUndo, disabled, onAction, onUndo }: Pro
       />
       <ActionButton
         symbol="↑"
-        caption="Skip"
+        caption={t('actions.skip')}
         color={ACTION_COLORS.skip}
         progress={progress.skip}
         disabled={disabled}
@@ -49,7 +51,7 @@ export function ActionBar({ progress, canUndo, disabled, onAction, onUndo }: Pro
       />
       <ActionButton
         symbol="✓"
-        caption="Keep"
+        caption={t('actions.keep')}
         color={ACTION_COLORS.keep}
         progress={progress.keep}
         disabled={disabled}

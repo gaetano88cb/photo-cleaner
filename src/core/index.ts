@@ -3,7 +3,9 @@
  *
  * Nothing here imports React, React Native, Expo or a storage library (a lint rule enforces it),
  * so the same code can back the iPhone app, a future Mac app, or a command-line tool. Platform
- * access goes through the interfaces in `ports.ts`. Import from `@/core`, not from its files.
+ * access goes through the interfaces in `ports.ts`. It has no UI text either: it returns data and
+ * keys (a media kind, a month key), and the app turns them into words in the user's language
+ * (`src/i18n`). Import from `@/core`, not from its files.
  */
 export type { LibraryItem, MediaKind } from './media';
 export type { KeyValueStore, PhotoLibrary } from './ports';
@@ -25,12 +27,10 @@ export {
   ALL_FILTER,
   applyFilter,
   countByKind,
-  describeFilter,
   formatDuration,
-  kindLabel,
   matchesFilter,
   monthKey,
-  monthLabel,
+  parseMonthKey,
   parseMediaKind,
   summarizeMonths,
   type Filter,

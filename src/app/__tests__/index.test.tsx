@@ -77,7 +77,7 @@ describe('Dashboard', () => {
     expect(screen.getByText('2 / 4')).toBeOnTheScreen();
     expect(screen.getByText('2 left')).toBeOnTheScreen();
     expect(screen.getByText('2 left of 3')).toBeOnTheScreen();
-    expect(screen.getByText('All 1 sorted')).toBeOnTheScreen();
+    expect(screen.getByText('1 sorted')).toBeOnTheScreen();
 
     await fireEvent.press(screen.getByRole('button', { name: 'Kept: 1' }));
     expect(mockPush).toHaveBeenLastCalledWith('/review?show=keep');
@@ -102,7 +102,7 @@ describe('Dashboard', () => {
   it('shows a fully sorted type with its choices instead of sorting it', async () => {
     await renderWith(apply({ type: 'decide', id: 'c', decision: 'delete' }));
 
-    expect(screen.getByText('All 1 sorted')).toBeOnTheScreen();
+    expect(screen.getByText('1 sorted')).toBeOnTheScreen();
     await fireEvent.press(screen.getByText('Videos'));
     expect(mockSetFilter).not.toHaveBeenCalled();
     expect(mockPush).toHaveBeenLastCalledWith('/review?kind=video');

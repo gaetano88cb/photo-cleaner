@@ -117,7 +117,7 @@ describe('ReviewScreen', () => {
 
     expect(
       await screen.findByText(
-        '1 of 2 items were not deleted by Photos. They are still marked, so you can try again.',
+        '1 of 2 items was not deleted by Photos. It is still marked, so you can try again.',
       ),
     ).toBeOnTheScreen();
     expect(mockAfterDelete).toHaveBeenCalledWith(['a']);

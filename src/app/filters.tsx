@@ -2,20 +2,16 @@ import { router } from 'expo-router';
 import { useMemo } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import {
-  countByKind,
-  kindLabel,
-  monthLabel,
-  summarizeMonths,
-  type Filter,
-  type KindFilter,
-} from '@/core';
+import { countByKind, summarizeMonths, type Filter, type KindFilter } from '@/core';
+import { kindLabel, monthLabel, useI18n } from '@/i18n';
 import { useLibraryContext } from '@/state/LibraryContext';
 
 const KINDS: KindFilter[] = ['all', 'photo', 'video', 'screenshot'];
 
 export default function FiltersScreen() {
   const { items, filter, setFilter, state } = useLibraryContext();
+  const i18n = useI18n();
+  const { t, formatNumber } = i18n;
   const kindCounts = useMemo(() => countByKind(items), [items]);
   const months = useMemo(
     () => summarizeMonths(items, filter.kind, (id) => state.marks[id] !== undefined),
@@ -36,7 +32,7 @@ export default function FiltersScreen() {
       contentContainerStyle={styles.content}
       ListHeaderComponent={
         <View>
-          <Text style={styles.section}>Show</Text>
+          <Text style={styles.section}>{t('filters.show')}</Text>
           <View style={styles.kinds}>
             {KINDS.map((kind) => {
               const selected = filter.kind === kind;
@@ -49,15 +45,15 @@ export default function FiltersScreen() {
                   accessibilityState={{ selected }}
                 >
                   <Text style={[styles.chipText, selected && styles.chipTextSelected]}>
-                    {kindLabel(kind)} · {kindCounts[kind].toLocaleString()}
+                    {kindLabel(i18n, kind)} · {formatNumber(kindCounts[kind])}
                   </Text>
                 </Pressable>
               );
             })}
           </View>
-          <Text style={styles.section}>Month</Text>
+          <Text style={styles.section}>{t('filters.month')}</Text>
           <MonthRow
-            label="All months"
+            label={t('filters.allMonths')}
             unsorted={unsortedForKind}
             total={totalForKind}
             selected={filter.month === null}
@@ -67,7 +63,7 @@ export default function FiltersScreen() {
       }
       renderItem={({ item: m }) => (
         <MonthRow
-          label={monthLabel(m.month)}
+          label={monthLabel(i18n, m.month)}
           unsorted={m.unsorted}
           total={m.total}
           selected={filter.month === m.month}
@@ -87,6 +83,7 @@ type MonthRowProps = {
 };
 
 function MonthRow({ label, unsorted, total, selected, onPress }: MonthRowProps) {
+  const { t } = useI18n();
   return (
     <Pressable
       onPress={onPress}
@@ -98,8 +95,8 @@ function MonthRow({ label, unsorted, total, selected, onPress }: MonthRowProps) 
         <Text style={styles.rowLabel}>{label}</Text>
         <Text style={styles.rowDetail}>
           {unsorted === 0
-            ? `All ${total.toLocaleString()} sorted`
-            : `${unsorted.toLocaleString()} left of ${total.toLocaleString()}`}
+            ? t('filters.monthAllSorted', { count: total })
+            : t('filters.monthLeft', { left: unsorted, total })}
         </Text>
       </View>
       {selected && <Text style={styles.check}>✓</Text>}

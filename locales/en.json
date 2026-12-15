@@ -1,0 +1,5 @@
+{
+  "ios": {
+    "NSPhotoLibraryUsageDescription": "Photo Cleaner shows your photos and videos so you can sort them, and deletes the ones you confirm."
+  }
+}

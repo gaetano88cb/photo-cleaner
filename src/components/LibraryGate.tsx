@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { PermissionPrompt } from '@/components/PermissionPrompt';
+import { useI18n } from '@/i18n';
 import { useLibraryContext } from '@/state/LibraryContext';
 
 /**
@@ -10,6 +11,7 @@ import { useLibraryContext } from '@/state/LibraryContext';
  */
 export function LibraryGate({ children }: { children: ReactNode }) {
   const { permission, requestPermission, library, reload, loaded } = useLibraryContext();
+  const { t } = useI18n();
 
   if (!permission) {
     return (
@@ -30,16 +32,16 @@ export function LibraryGate({ children }: { children: ReactNode }) {
     return (
       <Centered>
         <ActivityIndicator />
-        <Text style={styles.muted}>Reading your library…</Text>
+        <Text style={styles.muted}>{t('library.loading')}</Text>
       </Centered>
     );
   }
   if (library.status === 'error') {
     return (
       <Centered>
-        <Text style={styles.muted}>{library.message}</Text>
+        <Text style={styles.muted}>{library.message ?? t('library.loadFailed')}</Text>
         <Pressable onPress={reload} accessibilityRole="button">
-          <Text style={styles.link}>Try again</Text>
+          <Text style={styles.link}>{t('library.tryAgain')}</Text>
         </Pressable>
       </Centered>
     );
